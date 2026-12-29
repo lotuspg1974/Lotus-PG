@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { deleteTenants } from '../data/db'
+import { deletionDate, recordedDue, today } from '../utils/storage'
 import { LayoutDashboard, BedDouble, Users, ReceiptIndianRupee, Settings, LogOut, Globe } from 'lucide-react'
 import { Brand, ThemeToggle } from '../components/ui'
 import Overview from './Overview'
@@ -12,8 +14,20 @@ const tabs = [
   ['Billing', ReceiptIndianRupee, Billing], ['Settings', Settings, SettingsPanel],
 ]
 
-export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhoto, theme, onView, onLogout }) {
+export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhoto, cleanupDays, theme, onView, onLogout }) {
   const [tab, setTab] = useState('Overview')
+  const cleaning = useRef(false)
+  const [cleaned, setCleaned] = useState('')
+  // There is no free server timer, so old records are cleared while the admin panel is open.
+  useEffect(() => {
+    if (!ready || !cleanupDays || cleaning.current) return
+    const old = state.tenants.filter((t) => t.status === 'Checked-Out' && t.checkOut && deletionDate(t, cleanupDays) <= today() && !recordedDue(state, t.id))
+    if (!old.length) return
+    cleaning.current = true
+    deleteTenants(old.map((t) => t.id), state)
+      .then(() => { setCleaned(`Automatically deleted past residents: ${old.map((t) => t.name).join(', ')}.`); cleaning.current = false })
+      .catch((err) => setCleaned(`Automatic deletion failed: ${err.message}`))
+  }, [ready, cleanupDays, state])
   const Panel = tabs.find(([name]) => name === tab)[2]
   return (
     <div className="min-h-screen md:flex">
@@ -33,7 +47,8 @@ export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhot
       <main className="min-w-0 flex-1 space-y-5 p-3 sm:p-4 md:p-8">
         {error && <p role="alert" className="card !border-red-400 text-red-600">Cannot reach the database. {error}</p>}
         <h1 className="text-2xl font-extrabold">{tab}</h1>
-        {ready ? <Panel state={state} mailUrl={mailUrl} ownerPhoto={ownerPhoto} /> : !error && <p className="text-slate-500">Loading records…</p>}
+        {cleaned && <p role="status" className="card text-sm font-medium">{cleaned}</p>}
+        {ready ? <Panel state={state} mailUrl={mailUrl} ownerPhoto={ownerPhoto} cleanupDays={cleanupDays} /> : !error && <p className="text-slate-500">Loading records…</p>}
       </main>
     </div>
   )

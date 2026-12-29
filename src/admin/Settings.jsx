@@ -3,7 +3,7 @@ import { Download, Upload, Trash2 } from 'lucide-react'
 import { today, downloadJson, isValidBackup, upgrade } from '../utils/storage'
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
 import { auth } from '../firebase'
-import { run, saveOwnerPhoto, removeOwnerPhoto, saveMailUrl, saveDetails, addPhoto as createPhoto, editPhoto, deletePhoto, importBackup } from '../data/db'
+import { run, saveOwnerPhoto, removeOwnerPhoto, saveMailUrl, saveCleanupDays, saveDetails, addPhoto as createPhoto, editPhoto, deletePhoto, importBackup } from '../data/db'
 import { Field } from '../components/ui'
 import { compressImage } from '../utils/files'
 import { isScriptUrl } from '../utils/mail'
@@ -101,7 +101,7 @@ function detailsError(d) {
   return ''
 }
 
-export default function Settings({ state, mailUrl, ownerPhoto }) {
+export default function Settings({ state, mailUrl, ownerPhoto, cleanupDays }) {
   const [details, setDetails] = useState(state.details)
   const [photo, setPhoto] = useState({ url: '', title: '', category: 'Rooms' })
   const [saved, setSaved] = useState('')
@@ -175,6 +175,18 @@ export default function Settings({ state, mailUrl, ownerPhoto }) {
       </Section>
 
       <Section title="Email sending"><MailSetup key={mailUrl} mailUrl={mailUrl} /></Section>
+
+      <Section title="Past residents">
+        <Field label="Delete past residents automatically">
+          <select className="input" value={cleanupDays} onChange={(e) => {
+            const days = Number(e.target.value)
+            if (days && !window.confirm(`Past residents who checked out ${days} or more days ago, with no unpaid recorded balance, will be permanently deleted now and in future. Export a backup first if needed. Continue?`)) return
+            run(saveCleanupDays(days))
+          }}>
+            <option value={0}>Off</option><option value={3}>3 days after check-out</option><option value={4}>4 days after check-out</option>
+          </select>
+        </Field>
+      </Section>
 
       <Section title="Backup">
         <p className="text-sm">The backup includes resident phone numbers, ID numbers and photos, but not Aadhaar PDFs or the owner photo. Keep it private and never upload it to GitHub.</p>

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { UserPlus, Pencil, LogOut, Search, FileText, Trash2, UserRound, TriangleAlert } from 'lucide-react'
-import { activeIn, balanceOf, typeName, today, rupees } from '../utils/storage'
+import { activeIn, balanceOf, typeName, today, rupees, recordedDue, deletionDate } from '../utils/storage'
 import { tenantError, missingDetails, cleanPhone } from '../utils/validate'
 import { compressImage, readPdf, downloadDataUrl, MAX_PDF_KB } from '../utils/files'
 import { Modal, Field, Badge } from '../components/ui'
-import { run, saveTenant, getAadhaar, removeAadhaar } from '../data/db'
+import { run, saveTenant, getAadhaar, removeAadhaar, deleteTenants } from '../data/db'
 
 // Every free bed, plus the bed currently held by the resident being edited.
 const bedOptions = (state, tenant) => state.rooms.flatMap((room) => {
@@ -125,7 +125,8 @@ function CheckOutForm({ state, tenant, onDone, onClose }) {
   )
 }
 
-export default function Tenants({ state }) {
+export default function Tenants({ state, cleanupDays }) {
+  const [deleting, setDeleting] = useState(false)
   const [tab, setTab] = useState('Active')
   const [query, setQuery] = useState('')
   const [incompleteOnly, setIncompleteOnly] = useState(false)
@@ -140,6 +141,17 @@ export default function Tenants({ state }) {
   const full = bedOptions(state).length === 0
   const close = () => setModal(null)
   const roomNo = (id) => state.rooms.find((r) => r.id === id)?.number ?? 'removed'
+
+  const remove = async (people, all) => {
+    const due = people.reduce((s, t) => s + recordedDue(state, t.id), 0)
+    const warning = `This permanently deletes ${all ? `ALL ${people.length} ${tab === 'Active' ? 'current' : 'past'} residents` : people[0].name}, with documents and payment history.` +
+      `${due ? ` Unpaid balance that will be lost: ${rupees(due)}.` : ''} Export a backup first if you may need them.`
+    const ok = all ? window.prompt(`${warning}\n\nType DELETE to confirm.`) === 'DELETE' : window.confirm(warning)
+    if (!ok) return
+    setDeleting(true)
+    await run(deleteTenants(people.map((t) => t.id), state))
+    setDeleting(false)
+  }
 
   const openAadhaar = async (t) => {
     try {
@@ -167,6 +179,16 @@ export default function Tenants({ state }) {
           <input type="checkbox" checked={incompleteOnly} onChange={(e) => setIncompleteOnly(e.target.checked)} />Incomplete details only ({incomplete})
         </label>
       </div>
+      {tab === 'Checked-Out' && (
+        <p className="text-sm text-slate-500">{cleanupDays
+          ? `Past residents are deleted ${cleanupDays} days after check-out, the next time you open the admin panel. Anyone with an unpaid recorded balance is kept.`
+          : 'Automatic deletion is off. Turn it on in Settings.'}</p>
+      )}
+      {inTab.length > 0 && (
+        <button className="btn-danger" disabled={deleting} onClick={() => remove(inTab, true)}>
+          <Trash2 size={16} />{deleting ? 'Deleting…' : `Delete all ${tab === 'Active' ? 'current' : 'past'} residents (${inTab.length})`}
+        </button>
+      )}
       {list.length === 0 && <p className="card text-slate-500">No matching residents.</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         {list.map((t) => {
@@ -188,6 +210,9 @@ export default function Tenants({ state }) {
               <p>{t.idType}: {t.idNumber || '—'}</p>
               <p>Check-in: {t.checkIn}{t.checkOut && ` · Check-out: ${t.checkOut}`}</p>
               <p>Rent: {rupees(t.rent)} · Deposit: {rupees(t.deposit)}</p>
+              {t.status !== 'Active' && cleanupDays > 0 && (
+                <p className="font-medium text-red-600">{recordedDue(state, t.id) ? `Kept: ${rupees(recordedDue(state, t.id))} unpaid` : `Will be deleted on or after ${deletionDate(t, cleanupDays)}`}</p>
+              )}
               {t.notes && <p className="mt-1 italic">{t.notes}</p>}
               {missing.length > 0 && (
                 <p className="mt-2 flex gap-2 rounded-lg bg-amber-100 p-2 font-medium text-amber-900"><TriangleAlert size={16} className="shrink-0" />Missing: {missing.join(', ')}</p>
@@ -197,6 +222,7 @@ export default function Tenants({ state }) {
                 {t.hasAadhaar && <button className="btn-outline" onClick={() => openAadhaar(t)}><FileText size={14} />Aadhaar PDF</button>}
                 {t.hasAadhaar && <button className="btn-danger" aria-label={`Delete Aadhaar PDF of ${t.name}`} onClick={() => window.confirm('Delete the saved Aadhaar PDF?') && run(removeAadhaar(t.id))}><Trash2 size={14} />PDF</button>}
                 {t.status === 'Active' && <button className="btn-danger" onClick={() => setModal({ kind: 'out', tenant: t })}><LogOut size={14} />Check out</button>}
+                <button className="btn-danger" disabled={deleting} aria-label={`Delete ${t.name}`} onClick={() => remove([t])}><Trash2 size={14} />Delete</button>
               </div>
             </div>
           )

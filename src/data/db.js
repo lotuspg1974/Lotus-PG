@@ -38,6 +38,11 @@ export function useLiveData(isAdmin) {
     if (!db) return
     return onSnapshot(ref('pgSettings', 'owner'), (snap) => setOwnerPhoto(snap.data()?.photo ?? ''), (err) => setError(`owner photo: ${err.message}`))
   }, [])
+  const [cleanupDays, setCleanupDays] = useState(0)
+  useEffect(() => {
+    if (!db || !isAdmin) return setCleanupDays(0)
+    return onSnapshot(ref('privateSettings', 'cleanup'), (snap) => setCleanupDays(snap.data()?.days ?? 0), () => setCleanupDays(0))
+  }, [isAdmin])
   const [mailUrl, setMailUrl] = useState('')
   useEffect(() => {
     if (!db || !isAdmin) return setMailUrl('')
@@ -56,6 +61,7 @@ export function useLiveData(isAdmin) {
     adminReady: Boolean(details && rooms && gallery && tenants && rent && bills),
     ownerPhoto,
     mailUrl,
+    cleanupDays,
     state: {
       version: 1,
       details: details ?? defaultDetails,
@@ -149,7 +155,7 @@ export function saveTenant(tenant, aadhaar) {
     }
     roomIds.forEach((roomId) => tx.update(ref('rooms', roomId), bedFields(beds[roomId])))
     if (aadhaar) tx.set(ref('tenantFiles', `${id}_aadhaar`), { tenantId: id, name: aadhaar.name, data: aadhaar.data })
-    tx.set(ref('tenants', id), without({ ...tenant, hasAadhaar: Boolean(aadhaar) || Boolean(old?.hasAadhaar) }))
+    tx.set(ref('tenants', id), without({ ...tenant, ...(old?.mails && { mails: old.mails }), hasAadhaar: Boolean(aadhaar) || Boolean(old?.hasAadhaar) }))
   })
 }
 
@@ -200,4 +206,40 @@ export async function importBackup(data) {
     existing.docs.filter((d) => !keep.has(d.id)).forEach((d) => operations.push((b) => b.delete(d.ref)))
   }
   await commit(operations)
+}
+
+export const saveCleanupDays = (days) => setDoc(ref('privateSettings', 'cleanup'), { days })
+
+// Remembers when each reminder or receipt was sent, on the resident's own record.
+export const markMailed = (tenantId, key, info) => runTransaction(db, async (tx) => {
+  const tenant = (await tx.get(ref('tenants', tenantId))).data()
+  if (tenant) tx.set(ref('tenants', tenantId), { ...tenant, mails: { ...tenant.mails, [key]: info } })
+})
+
+// Permanently removes residents with their documents, payments and electricity shares, and frees beds.
+// The resident record goes last, so an interrupted delete can simply be run again.
+export async function deleteTenants(ids, { rent, bills }) {
+  const gone = new Set(ids)
+  await commit(rent.filter((r) => gone.has(r.tenantId)).map((r) => (b) => b.delete(ref('rentLedger', r.id))))
+  for (const bill of bills.filter((x) => x.shares.some((share) => gone.has(share.tenantId)))) {
+    await runTransaction(db, async (tx) => {
+      const current = (await tx.get(ref('electricityBills', bill.id))).data()
+      if (!current) return
+      const shares = current.shares.filter((share) => !gone.has(share.tenantId))
+      if (shares.length) tx.set(ref('electricityBills', bill.id), { ...current, shares })
+      else tx.delete(ref('electricityBills', bill.id))
+    })
+  }
+  for (const id of ids) {
+    await runTransaction(db, async (tx) => {
+      const tenant = (await tx.get(ref('tenants', id))).data()
+      if (!tenant) return
+      if (tenant.status === 'Active') {
+        const room = (await tx.get(ref('rooms', tenant.roomId))).data()
+        if (room) tx.update(ref('rooms', tenant.roomId), bedFields(room.beds.filter((bed) => bed !== tenant.bed)))
+      }
+      tx.delete(ref('tenantFiles', `${id}_aadhaar`))
+      tx.delete(ref('tenants', id))
+    })
+  }
 }

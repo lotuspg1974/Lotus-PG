@@ -3,6 +3,7 @@ import { Mail, Printer } from 'lucide-react'
 import { ledger, paidOf, balanceOf, rupees, downloadFile } from '../utils/storage'
 import { reminderMail, receiptMail, sendMail } from '../utils/mail'
 import { Badge } from '../components/ui'
+import { markMailed } from '../data/db'
 
 // One row per resident for the month: rent plus any electricity share.
 export function accounts(state, month) {
@@ -24,7 +25,11 @@ export default function Accounts({ state, month, kind, mailUrl }) {
   const [message, setMessage] = useState('')
   const isDue = kind === 'due'
   const rows = accounts(state, month).filter((a) => (isDue ? a.due > 0 : a.due === 0 && a.paid > 0))
+  const key = `${month}_${kind}`
+  const sentInfo = (a) => a.tenant.mails?.[key]
   const withEmail = rows.filter((a) => a.tenant.email)
+  const unsent = withEmail.filter((a) => !sentInfo(a))
+  const alreadySent = withEmail.filter(sentInfo)
   const build = (a) => (isDue ? reminderMail : receiptMail)(a, month, state.details)
 
   const send = async (list) => {
@@ -37,7 +42,12 @@ export default function Accounts({ state, month, kind, mailUrl }) {
       let sent = 0
       const failed = []
       for (let i = 0; i < list.length; i += 50) {
-        const result = await sendMail(mailUrl, list.slice(i, i + 50).map(build))
+        const group = list.slice(i, i + 50)
+        const result = await sendMail(mailUrl, group.map(build))
+        const rejected = new Set(result.failed.map((f) => f.split(': ')[0]))
+        for (const a of group.filter((x) => !rejected.has(x.tenant.email))) {
+          await markMailed(a.tenant.id, key, { at: new Date().toISOString(), to: a.tenant.email, amount: isDue ? a.due : a.paid })
+        }
         sent += result.sent
         failed.push(...result.failed)
       }
@@ -52,9 +62,12 @@ export default function Accounts({ state, month, kind, mailUrl }) {
     <>
       <div className="card flex flex-wrap items-center justify-between gap-3">
         <p className="font-semibold">{rows.length} {isDue ? 'with dues' : 'fully paid'} · {rupees(rows.reduce((s, a) => s + (isDue ? a.due : a.paid), 0))}</p>
-        <button className="btn-primary" disabled={busy || !withEmail.length} onClick={() => send(withEmail)}>
-          <Mail size={16} />{isDue ? 'Send reminder to all' : 'Email receipt to all'} ({withEmail.length})
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-primary" disabled={busy || !unsent.length} onClick={() => send(unsent)}>
+            <Mail size={16} />{isDue ? 'Send reminder to all not sent' : 'Email receipt to all not sent'} ({unsent.length})
+          </button>
+          {alreadySent.length > 0 && <button className="btn-outline" disabled={busy} onClick={() => send(alreadySent)}>Resend to all sent ({alreadySent.length})</button>}
+        </div>
         {message && <p role="status" className="w-full text-sm font-medium">{message}</p>}
       </div>
       {!rows.length && <p className="card text-slate-500">{isDue ? 'No dues for this month.' : 'Nobody has fully paid for this month yet.'}</p>}
@@ -70,8 +83,12 @@ export default function Accounts({ state, month, kind, mailUrl }) {
               {a.items.map((i) => <li key={i.label}>{i.label}: {rupees(i.amount)}, paid {rupees(i.paid)}, balance {rupees(i.balance)}</li>)}
             </ul>
             <p className="break-all text-slate-500">{a.tenant.email || 'No email saved. Add it under Tenants → Edit.'}</p>
+            {sentInfo(a)
+              ? <p className="font-medium text-emerald-600">✓ Sent {new Date(sentInfo(a).at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} to {sentInfo(a).to} ({rupees(sentInfo(a).amount)})
+                  {sentInfo(a).amount !== (isDue ? a.due : a.paid) && <span className="text-amber-600"> · amount has changed since</span>}</p>
+              : <p className="text-slate-500">Not sent yet</p>}
             <div className="mt-2 flex flex-wrap gap-2">
-              <button className="btn-outline" disabled={busy || !a.tenant.email} onClick={() => send([a])}><Mail size={14} />{isDue ? 'Send reminder' : 'Email receipt'}</button>
+              <button className="btn-outline" disabled={busy || !a.tenant.email} onClick={() => send([a])}><Mail size={14} />{sentInfo(a) ? 'Resend' : isDue ? 'Send reminder' : 'Email receipt'}</button>
               {!isDue && (
                 <button className="btn-outline" onClick={() => { const m = receiptMail(a, month, state.details); downloadFile(`${m.number}.html`, m.html, 'text/html') }}>
                   <Printer size={14} />Download receipt

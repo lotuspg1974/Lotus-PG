@@ -41,6 +41,17 @@ export function upgrade(data) {
   }
 }
 
+// Unpaid money on saved rent entries and electricity shares.
+export const recordedDue = (state, tenantId) =>
+  state.rent.filter((r) => r.tenantId === tenantId).reduce((s, r) => s + balanceOf(r), 0) +
+  state.bills.flatMap((b) => b.shares).filter((x) => x.tenantId === tenantId).reduce((s, x) => s + balanceOf(x), 0)
+
+// The date a past resident is due for automatic deletion.
+export function deletionDate(tenant, days) {
+  const [y, m, d] = tenant.checkOut.split('-').map(Number)
+  return today(new Date(y, m - 1, d + days))
+}
+
 export const activeIn = (state, roomId) => state.tenants.filter((t) => t.status === 'Active' && t.roomId === roomId)
 export const vacantIn = (state, room) => Math.max(0, room.type - room.occupiedBeds)
 
