@@ -15,7 +15,7 @@ export default function App() {
   const [view, setView] = useState('landing') // 'landing' | 'login' | 'dashboard'
   const [isAdmin, setAdmin] = useState(false)
   const [dark, setDark] = useState(prefersDark)
-  const { state, publicReady, adminReady, error } = useLiveData(isAdmin)
+  const { state, publicReady, adminReady, error, ownerPhoto, mailUrl } = useLiveData(isAdmin)
 
   useEffect(() => {
     if (!auth) return
@@ -33,9 +33,9 @@ export default function App() {
   if (view !== 'landing') {
     if (!isAdmin) return <AdminLogin onBack={() => setView('landing')} onSuccess={() => setView('dashboard')} />
     return (
-      <AdminDashboard state={state} ready={adminReady} error={error} theme={theme}
+      <AdminDashboard state={state} ready={adminReady} error={error} ownerPhoto={ownerPhoto} mailUrl={mailUrl} theme={theme}
         onView={() => setView('landing')} onLogout={() => { setView('landing'); signOut(auth) }} />
     )
   }
-  return <LandingPage state={state} ready={publicReady} theme={theme} onAdmin={() => setView('login')} />
+  return <LandingPage state={state} ownerPhoto={ownerPhoto} ready={publicReady} theme={theme} onAdmin={() => setView('login')} />
 }

@@ -17,15 +17,3 @@ export const defaultDetails = {
   deposit3: 6000,
   notice: '',
 }
-
-// Sample rooms only. No residents are created.
-export const sampleRooms = () => [
-  ['101', 'Ground', 2, 7500], ['102', 'Ground', 3, 6000], ['201', '1st', 2, 8000],
-  ['202', '1st', 3, 6500], ['301', '2nd', 2, 7500], ['302', '2nd', 3, 6000],
-].map(([number, floor, type, rent]) => ({ id: `room-${number}`, number, floor, type, capacity: type, rent, meter: 0, beds: [], occupiedBeds: 0 }))
-
-export const sampleGallery = () => [
-  ['exterior', 'Building exterior', 'Exterior'], ['room-2', '2-seater room', 'Rooms'],
-  ['room-3', '3-seater room', 'Rooms'], ['wifi', 'Common study room', 'Amenities'],
-  ['laundry', 'Laundry area', 'Amenities'],
-].map(([file, title, category], order) => ({ id: file, url: `./gallery/${file}.svg`, title, category, order }))

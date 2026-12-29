@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { activeIn, ledger, splitAmount, thisMonth, today, uid, rupees, paidOf, balanceOf, statusOf, residentLabel } from '../utils/storage'
 import { Field, Badge } from '../components/ui'
+import Accounts from './Accounts'
+import { moneyError } from '../utils/validate'
 import { run, changeRent, changeShare, saveBill, deleteBill } from '../data/db'
 
 const MODES = ['UPI', 'Cash', 'Bank Transfer']
@@ -19,6 +21,8 @@ function Payments({ item, name, onChange }) {
   const add = async (e) => {
     e.preventDefault()
     const value = amount === '' ? balance : Number(amount)
+    if (!Number.isInteger(value) || value < 1 || value > balance) return window.alert(`Enter a whole amount from 1 to ${balance}.`)
+    if (date > today()) return window.alert('The payment date cannot be in the future.')
     const payment = { id: uid(), amount: value, mode, date }
     if (await onChange((list) => [...list, payment])) setAmount('')
   }
@@ -37,7 +41,7 @@ function Payments({ item, name, onChange }) {
         <form onSubmit={add} aria-label={`Add payment for ${name}`} className="grid gap-2 sm:grid-cols-4 sm:items-end">
           <Field label="Amount (₹)"><input className="input" type="number" min="1" max={balance} placeholder={balance} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
           <Field label="Mode"><select className="input" value={mode} onChange={(e) => setMode(e.target.value)}>{MODES.map((m) => <option key={m}>{m}</option>)}</select></Field>
-          <Field label="Date"><input className="input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="Date"><input className="input" type="date" required max={today()} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <button className="btn-primary">Add payment</button>
         </form>
       )}
@@ -56,7 +60,13 @@ function RentTracker({ state, month }) {
             <p className="font-bold">{residentLabel(state, tenant.id)}</p>
             <StatusBadge item={entry} />
           </div>
-          <div className="max-w-40"><Field label="Rent (₹)"><input key={entry.amount} className="input" type="number" min="0" defaultValue={entry.amount} onBlur={(e) => Number(e.target.value) !== entry.amount && run(changeRent(entry, (x) => ({ ...x, amount: Number(e.target.value) })))} /></Field></div>
+          <div className="max-w-40"><Field label="Rent (₹)"><input key={entry.amount} className="input" type="number" min="0" defaultValue={entry.amount} onBlur={(e) => {
+              const value = Number(e.target.value)
+              if (value === entry.amount) return
+              const problem = moneyError(e.target.value, 'Rent', Math.max(1, paidOf(entry)))
+              if (problem) { e.target.value = entry.amount; return window.alert(problem) }
+              run(changeRent(entry, (x) => ({ ...x, amount: value })))
+            }} /></Field></div>
           <Payments item={entry} name={residentLabel(state, tenant.id)} onChange={(update) => run(changeRent(entry, (x) => ({ ...x, payments: update(x.payments) })))} />
         </div>
       ))}
@@ -118,6 +128,13 @@ function BillForm({ state, room, month, existing }) {
 
   const save = async (e) => {
     e.preventDefault()
+    if (month > thisMonth()) return setMessage('You cannot bill a future month.')
+    if (Number(prev) < 0 || Number(curr) < 0) return setMessage('Readings cannot be negative.')
+    if (Number(rate) < 1 || Number(rate) > 50) return setMessage('Rate per unit must be between ₹1 and ₹50.')
+    if (units > 5000) return setMessage('That is over 5,000 units. Check the readings.')
+    if (amounts.some((a) => !Number.isInteger(a) || a < 0)) return setMessage('Each share must be a whole amount, not negative.')
+    const overpaid = existing?.shares.find((x) => paidOf(x) > amounts[people.indexOf(x.tenantId)])
+    if (overpaid) return setMessage('A new share is less than what that resident already paid.')
     if (units < 0) return setMessage('Current reading cannot be lower than the previous reading.')
     if (!people.length) return setMessage('This room has no active residents to bill.')
     if (assigned !== total) return setMessage(`Shares add up to ${rupees(assigned)} but the bill is ${rupees(total)}.`)
@@ -157,7 +174,7 @@ function BillForm({ state, room, month, existing }) {
   )
 }
 
-export default function Billing({ state }) {
+export default function Billing({ state, mailUrl }) {
   const [tab, setTab] = useState('rent')
   const [month, setMonth] = useState(thisMonth)
   return (
@@ -165,9 +182,13 @@ export default function Billing({ state }) {
       <div className="flex flex-wrap items-end gap-2">
         <button className={tab === 'rent' ? 'btn-primary' : 'btn-outline'} onClick={() => setTab('rent')}>Room rent</button>
         <button className={tab === 'power' ? 'btn-primary' : 'btn-outline'} onClick={() => setTab('power')}>Electricity sub-meter</button>
-        <div className="sm:ml-auto"><Field label="Month / year"><input className="input" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></Field></div>
+        <button className={tab === 'due' ? 'btn-primary' : 'btn-outline'} onClick={() => setTab('due')}>Due list</button>
+        <button className={tab === 'paid' ? 'btn-primary' : 'btn-outline'} onClick={() => setTab('paid')}>Paid list</button>
+        <div className="sm:ml-auto"><Field label="Month / year"><input className="input" type="month" max={thisMonth()} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></Field></div>
       </div>
-      {tab === 'rent' ? <RentTracker state={state} month={month} /> : <ElectricityTracker state={state} month={month} />}
+      {tab === 'rent' && <RentTracker state={state} month={month} />}
+      {tab === 'power' && <ElectricityTracker state={state} month={month} />}
+      {(tab === 'due' || tab === 'paid') && <Accounts key={`${tab}-${month}`} state={state} month={month} kind={tab} mailUrl={mailUrl} />}
     </>
   )
 }

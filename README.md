@@ -33,6 +33,8 @@ service cloud.firestore {
     match /tenants/{id}          { allow read, write: if isAdmin(); }
     match /rentLedger/{id}       { allow read, write: if isAdmin(); }
     match /electricityBills/{id} { allow read, write: if isAdmin(); }
+    match /tenantFiles/{id}      { allow read, write: if isAdmin(); }
+    match /privateSettings/{id}  { allow read, write: if isAdmin(); }
   }
 }
 ```
@@ -58,7 +60,21 @@ A Firebase web API key is visible in any website that uses it. Your data is prot
 **Settings -> Pages -> Source: GitHub Actions**. Push to `main`, or **Actions -> Deploy to GitHub Pages -> Run workflow**. Secrets only take effect after a new run.
 
 ### 7. First login
-Open the site, click **Admin Login**, sign in, then click **Initialize Default Rooms & Gallery**. Set your real rents (Rooms) and deposits (Settings).
+Open the site, click **Admin Login**, sign in, add your rooms (Rooms), then set deposits and photos (Settings).
+
+## Email setup (free, about 5 minutes)
+Reminders and receipts are sent from your own Gmail by a small Google Apps Script.
+
+1. Sign in to Google as the PG's Gmail, open <https://script.google.com> and click **New project**.
+2. Delete the sample code, paste everything from `mail/Code.gs`, set `API_KEY` to your Firebase `apiKey` (and `ADMIN_EMAIL` if it differs), and save.
+3. Choose the function **authorise** in the toolbar, click **Run**, and allow the permissions. Google warns the app is unverified because it is your own: **Advanced -> Go to project**. You should receive a test email.
+4. **Deploy -> New deployment -> Web app**. Execute as: **Me**. Who has access: **Anyone**. Click **Deploy**.
+5. Copy the Web app URL (ends in `/exec`) into the website: **Admin -> Settings -> Email sending**.
+
+"Anyone" lets the website reach the script; the script itself refuses every request without a valid admin login. A free Gmail account can send to about 100 recipients a day. After editing the script, use **Deploy -> Manage deployments -> Edit -> New version**.
+
+## Residents' documents
+Aadhaar PDFs (up to 700 KB) and photos are stored in Firestore, visible only to the admin. Collect them with consent, prefer masked Aadhaar, and delete PDFs you no longer need.
 
 ## Good to know
 - **Moving old records:** on the device with the old version, use **Settings -> Export Data Backup** before upgrading, then **Import Backup** after logging in. Import replaces all online records.

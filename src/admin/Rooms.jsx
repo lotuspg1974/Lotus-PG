@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus, Pencil, Trash2, BedSingle } from 'lucide-react'
 import { activeIn, rupees, typeName } from '../utils/storage'
 import { Modal, Field } from '../components/ui'
+import { moneyError } from '../utils/validate'
 import { run, saveRoom, deleteRoom } from '../data/db'
 
 const blank = { number: '', floor: 'Ground', type: 2, rent: '', meter: '' }
@@ -15,6 +16,10 @@ export default function Rooms({ state }) {
   const save = async (e) => {
     e.preventDefault()
     const room = { ...form, number: form.number.trim(), type: Number(form.type), rent: Number(form.rent), meter: Number(form.meter) }
+    const problem = moneyError(form.rent, 'Rent', 500, 100000)
+    if (problem) return setError(problem)
+    if (!(room.meter >= 0)) return setError('The meter reading cannot be negative.')
+    if (!/^[A-Za-z0-9 /-]{1,12}$/.test(room.number) && room.number) return setError('Room number can use up to 12 letters, digits, spaces, - or /.')
     if (!room.number) return setError('Enter a room number or name.')
     if (state.rooms.some((r) => r.id !== room.id && r.number.toLowerCase() === room.number.toLowerCase())) return setError('That room number already exists.')
     if (activeIn(state, room.id).some((t) => t.bed > room.type)) return setError('A resident is in a higher bed number. Move or check them out first.')
@@ -69,7 +74,7 @@ export default function Rooms({ state }) {
             <Field label="Room number / name"><input className="input" required value={form.number} onChange={set('number')} /></Field>
             <Field label="Floor"><select className="input" value={form.floor} onChange={set('floor')}>{['Ground', '1st', '2nd', '3rd'].map((f) => <option key={f}>{f}</option>)}</select></Field>
             <Field label="Room type"><select className="input" value={form.type} onChange={set('type')}><option value="1">Single Seater</option><option value="2">2-Seater</option><option value="3">3-Seater</option></select></Field>
-            <Field label="Monthly rent per bed (₹)"><input className="input" type="number" min="0" required value={form.rent} onChange={set('rent')} /></Field>
+            <Field label="Monthly rent per bed (₹)"><input className="input" type="number" min="500" required value={form.rent} onChange={set('rent')} /></Field>
             <Field label="Meter reading (kWh)"><input className="input" type="number" min="0" step="0.1" required value={form.meter} onChange={set('meter')} /></Field>
             {error && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{error}</p>}
             <button className="btn-primary sm:col-span-2">Save room</button>

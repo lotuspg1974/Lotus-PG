@@ -1,9 +1,9 @@
 // All Firestore reads and writes live here.
 import { useEffect, useState } from 'react'
-import { collection, deleteDoc, doc, onSnapshot, runTransaction, setDoc, updateDoc, writeBatch, getDocs } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc, writeBatch, getDocs } from 'firebase/firestore'
 import { db } from '../firebase'
 import { uid } from '../utils/storage'
-import { defaultDetails, sampleRooms, sampleGallery } from './seed'
+import { defaultDetails } from './seed'
 
 const settingsRef = () => doc(db, 'pgSettings', 'info')
 const ref = (name, id) => doc(db, name, id)
@@ -33,6 +33,17 @@ export function useLiveData(isAdmin) {
     if (!db) return
     return onSnapshot(settingsRef(), (snap) => setDetails({ ...defaultDetails, ...snap.data() }), (err) => setError(`pgSettings: ${err.message}`))
   }, [])
+  const [ownerPhoto, setOwnerPhoto] = useState('')
+  useEffect(() => {
+    if (!db) return
+    return onSnapshot(ref('pgSettings', 'owner'), (snap) => setOwnerPhoto(snap.data()?.photo ?? ''), (err) => setError(`owner photo: ${err.message}`))
+  }, [])
+  const [mailUrl, setMailUrl] = useState('')
+  useEffect(() => {
+    if (!db || !isAdmin) return setMailUrl('')
+    // A missing rule here only disables email, so it does not raise the database error banner.
+    return onSnapshot(ref('privateSettings', 'mail'), (snap) => setMailUrl(snap.data()?.url ?? ''), () => setMailUrl(''))
+  }, [isAdmin])
   const rooms = useCollection('rooms', true, setError)
   const gallery = useCollection('gallery', true, setError)
   const tenants = useCollection('tenants', isAdmin, setError)
@@ -43,11 +54,13 @@ export function useLiveData(isAdmin) {
     error,
     publicReady: Boolean(rooms),
     adminReady: Boolean(details && rooms && gallery && tenants && rent && bills),
+    ownerPhoto,
+    mailUrl,
     state: {
       version: 1,
       details: details ?? defaultDetails,
       rooms: [...(rooms ?? [])].sort(byNumber),
-      gallery: db ? [...(gallery ?? [])].sort(byOrder) : sampleGallery(),
+      gallery: [...(gallery ?? [])].sort(byOrder),
       tenants: tenants ?? [],
       rent: rent ?? [],
       bills: bills ?? [],
@@ -76,11 +89,15 @@ async function commit(operations) {
 
 export const saveDetails = (details) => setDoc(settingsRef(), details)
 
-export const initialiseDefaults = () => commit([
-  (b) => b.set(settingsRef(), defaultDetails, { merge: true }),
-  ...sampleRooms().map((room) => (b) => b.set(ref('rooms', room.id), without(room))),
-  ...sampleGallery().map((g) => (b) => b.set(ref('gallery', g.id), without(g))),
-])
+export const saveOwnerPhoto = (photo) => setDoc(ref('pgSettings', 'owner'), { photo })
+export const removeOwnerPhoto = () => deleteDoc(ref('pgSettings', 'owner'))
+export const saveMailUrl = (url) => setDoc(ref('privateSettings', 'mail'), { url })
+export const getAadhaar = async (tenantId) => (await getDoc(ref('tenantFiles', `${tenantId}_aadhaar`))).data()
+export const removeAadhaar = (tenantId) => runTransaction(db, async (tx) => {
+  const tenant = (await tx.get(ref('tenants', tenantId))).data()
+  if (tenant) tx.set(ref('tenants', tenantId), { ...tenant, hasAadhaar: false })
+  tx.delete(ref('tenantFiles', `${tenantId}_aadhaar`))
+})
 
 export const addPhoto = (photo) => setDoc(ref('gallery', uid()), { ...photo, order: Date.now() })
 export const editPhoto = (id, patch) => updateDoc(ref('gallery', id), patch)
@@ -110,25 +127,29 @@ export async function deleteRoom(roomId, bills) {
 }
 
 // Check-in, edit, room move and check-out. The transaction stops two devices filling one bed.
-export function saveTenant(tenant) {
+export function saveTenant(tenant, aadhaar) {
   const id = tenant.id || uid()
   return runTransaction(db, async (tx) => {
     const old = tenant.id ? (await tx.get(ref('tenants', id))).data() : null
-    if (tenant.id && old?.status !== 'Active') throw new Error('This resident was already checked out or removed.')
-    const roomIds = [...new Set([old?.roomId, tenant.roomId].filter(Boolean))]
+    if (tenant.id && !old) throw new Error('This resident was removed.')
+    if (old && old.status !== 'Active' && tenant.status === 'Active') throw new Error('This resident was already checked out.')
+    // Past residents' details can be completed without touching any bed.
+    const movesBeds = !old || old.status === 'Active'
+    const roomIds = movesBeds ? [...new Set([old?.roomId, tenant.roomId].filter(Boolean))] : []
     const beds = {}
     for (const roomId of roomIds) {
       const snap = await tx.get(ref('rooms', roomId))
       if (!snap.exists()) throw new Error('That room no longer exists.')
       beds[roomId] = [...snap.data().beds]
     }
-    if (old) beds[old.roomId] = beds[old.roomId].filter((bed) => bed !== old.bed)
+    if (old && movesBeds) beds[old.roomId] = beds[old.roomId].filter((bed) => bed !== old.bed)
     if (tenant.status === 'Active') {
       if (beds[tenant.roomId].includes(tenant.bed)) throw new Error('That bed was just taken. Choose another.')
       beds[tenant.roomId].push(tenant.bed)
     }
     roomIds.forEach((roomId) => tx.update(ref('rooms', roomId), bedFields(beds[roomId])))
-    tx.set(ref('tenants', id), without(tenant))
+    if (aadhaar) tx.set(ref('tenantFiles', `${id}_aadhaar`), { tenantId: id, name: aadhaar.name, data: aadhaar.data })
+    tx.set(ref('tenants', id), without({ ...tenant, hasAadhaar: Boolean(aadhaar) || Boolean(old?.hasAadhaar) }))
   })
 }
 

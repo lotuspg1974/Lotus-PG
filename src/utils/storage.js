@@ -75,9 +75,10 @@ export function isValidBackup(data) {
     data.bills.every((b) => Array.isArray(b.shares)))
 }
 
-export function downloadJson(filename, data) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+export function downloadFile(filename, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }))
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+export const downloadJson = (filename, data) => downloadFile(filename, JSON.stringify(data, null, 2), 'application/json')

@@ -75,7 +75,7 @@ function AppModal({ available, url, qr, onClose }) {
   )
 }
 
-export default function LandingPage({ state, ready, theme, onAdmin }) {
+export default function LandingPage({ state, ownerPhoto, ready, theme, onAdmin }) {
   const { details, gallery } = state
   const known = ready && state.rooms.length > 0
   // Show only the room types the PG has, or all three until rooms are loaded.
@@ -138,13 +138,14 @@ export default function LandingPage({ state, ready, theme, onAdmin }) {
       </header>
 
       <main>
-        <section className="bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-700 px-4 py-16 text-white sm:py-24">
-          <div className="mx-auto max-w-4xl text-center">
+        <section className="relative overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-700 px-4 py-12 text-white sm:py-24">
+          <div aria-hidden="true" className="hero-grid absolute inset-0" />
+          <div className="relative mx-auto max-w-4xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold">
               <span className={`h-2.5 w-2.5 rounded-full ${known && vacant ? 'bg-lime-400' : 'bg-amber-400'}`} />
               {!known ? 'Call us for current availability' : vacant ? `${vacant} ${vacant === 1 ? 'Bed' : 'Beds'} Available Now` : 'Fully occupied. Ask about the waiting list'}
             </span>
-            <h1 className="mt-5 text-3xl font-extrabold leading-tight sm:text-5xl">{details.headline}</h1>
+            <h1 className="mt-5 text-2xl min-[400px]:text-3xl font-extrabold leading-tight sm:text-5xl">{details.headline}</h1>
             <p className="mx-auto mt-4 max-w-2xl text-emerald-100">For students and IT / corporate professionals. Close to IT parks, corporate offices, and the Noida Electronic City and Sector 62 Metro stations.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a className="btn-accent !px-6 !py-3" target="_blank" rel="noopener noreferrer" href={wa(details.phone, 'Hello, I would like to book a visit to Lotus PG.')}><MessageCircle size={18} />Book a Visit / WhatsApp Now</a>
@@ -207,6 +208,19 @@ export default function LandingPage({ state, ready, theme, onAdmin }) {
             ))}
           </div>
         </section>
+
+        {ownerPhoto && (
+          <section className="px-4 pb-16">
+            <div className="card mx-auto flex max-w-xl flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
+              <img src={ownerPhoto} alt={details.owner} className="h-36 w-36 shrink-0 rounded-full object-cover" />
+              <div>
+                <h2 className="text-xl font-extrabold">{details.owner}</h2>
+                <p className="text-sm text-slate-500">Owner, {details.name}</p>
+                <a className="btn-primary mt-3" href={tel}><Phone size={16} />Call {details.owner.split(' ')[0]}</a>
+              </div>
+            </div>
+          </section>
+        )}
 
         <section id="app" className="px-4 pb-16">
           <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 rounded-3xl bg-gradient-to-r from-pink-700 to-rose-600 p-8 text-white md:flex-row">
