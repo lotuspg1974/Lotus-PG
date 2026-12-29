@@ -1,6 +1,6 @@
 // Lotus PG email sender. Paste into script.google.com while signed in as the PG's Gmail.
 const ADMIN_EMAIL = 'lotuspg1974@gmail.com';
-const API_KEY = 'PASTE_YOUR_FIREBASE_apiKey_HERE';
+const API_KEY = 'AIzaSyDlga3UXutri-1Rseh3EII4D89GSDct-C4';
 
 function doPost(e) {
   try {
