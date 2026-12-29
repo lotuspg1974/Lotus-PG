@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { UserPlus, Pencil, LogOut } from 'lucide-react'
-import { activeIn, balanceOf, today, rupees } from '../utils/storage'
+import { activeIn, balanceOf, typeName, today, rupees } from '../utils/storage'
 import { Modal, Field, Badge } from '../components/ui'
 import { run, saveTenant } from '../data/db'
 
@@ -9,7 +9,7 @@ const bedOptions = (state, tenant) => state.rooms.flatMap((room) => {
   const taken = activeIn(state, room.id).filter((t) => t.id !== tenant?.id).map((t) => t.bed)
   return Array.from({ length: room.type }, (_, i) => i + 1)
     .filter((bed) => !taken.includes(bed))
-    .map((bed) => ({ value: `${room.id}|${bed}`, label: `Room ${room.number} · Bed ${bed} (${room.type}-Seater)`, rent: room.rent }))
+    .map((bed) => ({ value: `${room.id}|${bed}`, label: `Room ${room.number} · Bed ${bed} (${typeName(room.type)})`, rent: room.rent }))
 })
 
 function TenantForm({ state, tenant, onSave, onClose }) {

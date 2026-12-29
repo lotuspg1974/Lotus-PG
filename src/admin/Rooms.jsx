@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Pencil, Trash2, BedSingle } from 'lucide-react'
-import { activeIn, rupees } from '../utils/storage'
+import { activeIn, rupees, typeName } from '../utils/storage'
 import { Modal, Field } from '../components/ui'
 import { run, saveRoom, deleteRoom } from '../data/db'
 
@@ -17,7 +17,7 @@ export default function Rooms({ state }) {
     const room = { ...form, number: form.number.trim(), type: Number(form.type), rent: Number(form.rent), meter: Number(form.meter) }
     if (!room.number) return setError('Enter a room number or name.')
     if (state.rooms.some((r) => r.id !== room.id && r.number.toLowerCase() === room.number.toLowerCase())) return setError('That room number already exists.')
-    if (activeIn(state, room.id).some((t) => t.bed > room.type)) return setError('A resident occupies bed 3. Check them out first.')
+    if (activeIn(state, room.id).some((t) => t.bed > room.type)) return setError('A resident is in a higher bed number. Move or check them out first.')
     if (await run(saveRoom(room))) setForm(null)
   }
 
@@ -41,7 +41,7 @@ export default function Rooms({ state }) {
               <div className="flex justify-between gap-2">
                 <div>
                   <h3 className="text-lg font-bold">Room {room.number}</h3>
-                  <p className="text-xs text-slate-500">{room.floor} floor · {room.type}-Seater · {rupees(room.rent)}/bed · Meter {room.meter} kWh</p>
+                  <p className="text-xs text-slate-500">{room.floor} floor · {typeName(room.type)} · {rupees(room.rent)}/bed · Meter {room.meter} kWh</p>
                 </div>
                 <div className="flex gap-1 self-start">
                   <button className="btn-outline !p-2" aria-label={`Edit room ${room.number}`} onClick={() => open(room)}><Pencil size={15} /></button>
@@ -68,7 +68,7 @@ export default function Rooms({ state }) {
           <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
             <Field label="Room number / name"><input className="input" required value={form.number} onChange={set('number')} /></Field>
             <Field label="Floor"><select className="input" value={form.floor} onChange={set('floor')}>{['Ground', '1st', '2nd', '3rd'].map((f) => <option key={f}>{f}</option>)}</select></Field>
-            <Field label="Room type"><select className="input" value={form.type} onChange={set('type')}><option value="2">2-Seater</option><option value="3">3-Seater</option></select></Field>
+            <Field label="Room type"><select className="input" value={form.type} onChange={set('type')}><option value="1">Single Seater</option><option value="2">2-Seater</option><option value="3">3-Seater</option></select></Field>
             <Field label="Monthly rent per bed (₹)"><input className="input" type="number" min="0" required value={form.rent} onChange={set('rent')} /></Field>
             <Field label="Meter reading (kWh)"><input className="input" type="number" min="0" step="0.1" required value={form.meter} onChange={set('meter')} /></Field>
             {error && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{error}</p>}

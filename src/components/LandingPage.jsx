@@ -4,7 +4,7 @@ import {
   Phone, Download, Lock, Menu, MessageCircle, BedDouble, MapPin, Mail, Wifi, Droplets, Zap, Cctv,
   Sparkles, WashingMachine, Bath, Bike, Gauge, DoorClosed, Check, Megaphone, ExternalLink,
 } from 'lucide-react'
-import { rupees, summarise } from '../utils/storage'
+import { rupees, summarise, typeName } from '../utils/storage'
 import { Brand, ThemeToggle, Modal, Field, Badge } from './ui'
 
 const links = [['Rooms & Pricing', 'rooms'], ['Amenities', 'amenities'], ['Photo Gallery', 'gallery'], ['Location', 'location'], ['Download App', 'app']]
@@ -45,7 +45,7 @@ function VisitModal({ phone, initialType, onClose }) {
         <Field label="Your name"><input className="input" required value={form.name} onChange={set('name')} /></Field>
         <Field label="Room preference">
           <select className="input" value={form.type} onChange={set('type')}>
-            {['2-Seater', '3-Seater', 'Either'].map((o) => <option key={o}>{o}</option>)}
+            {['Single Seater', '2-Seater', '3-Seater', 'Not sure'].map((o) => <option key={o}>{o}</option>)}
           </select>
         </Field>
         <Field label="Preferred visit date"><input className="input" type="date" value={form.date} onChange={set('date')} /></Field>
@@ -77,8 +77,9 @@ function AppModal({ available, url, qr, onClose }) {
 
 export default function LandingPage({ state, ready, theme, onAdmin }) {
   const { details, gallery } = state
-  const availability = summarise(state)
   const known = ready && state.rooms.length > 0
+  // Show only the room types the PG has, or all three until rooms are loaded.
+  const availability = summarise(state).filter((a) => !known || a.rooms > 0)
   const [menu, setMenu] = useState(false)
   const [visit, setVisit] = useState(null)
   const [appOpen, setAppOpen] = useState(false)
@@ -154,21 +155,23 @@ export default function LandingPage({ state, ready, theme, onAdmin }) {
 
         <section id="rooms" className="mx-auto max-w-5xl px-4 py-16">
           <Heading title="Rooms & Pricing" sub={`Independent rooms with a common study room. Food is not provided. ${details.rentNote}`} />
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className={`grid gap-6 ${availability.length === 3 ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>
             {availability.map((a) => (
               <article key={a.type} className="card flex flex-col">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xl font-bold">{a.type}-Seater Independent Room</h3>
+                  <h3 className="text-xl font-bold">{typeName(a.type)} Independent Room</h3>
                   {known && <Badge tone={a.vacant ? 'green' : 'red'}>{a.vacant ? `${a.vacant} vacant` : 'Full'}</Badge>}
                 </div>
                 <p className="mt-3 text-3xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                  {a.rent ? <><span className="text-sm font-medium text-slate-500">from </span>{rupees(a.rent)}<span className="text-sm font-medium text-slate-500"> / bed / month</span></> : 'Ask for rent'}
+                  {details[`rent${a.type}`] || a.rent
+                    ? <>{details[`rent${a.type}`] ? rupees(details[`rent${a.type}`]) : a.maxRent > a.rent ? `${rupees(a.rent)} – ${rupees(a.maxRent)}` : rupees(a.rent)}<span className="text-sm font-medium text-slate-500"> / bed / month</span></>
+                    : 'Ask for rent'}
                 </p>
                 <p className="mt-1 text-sm text-slate-500">Security deposit: {rupees(details[`deposit${a.type}`])}</p>
                 <ul className="my-4 grid gap-2 text-sm sm:grid-cols-2">
                   {features.map((f) => <li key={f} className="flex items-center gap-2"><Check size={16} className="text-emerald-600" />{f}</li>)}
                 </ul>
-                <button className="btn-primary mt-auto" onClick={() => setVisit(`${a.type}-Seater`)}>Schedule Visit / Inquiry</button>
+                <button className="btn-primary mt-auto" onClick={() => setVisit(typeName(a.type))}>Schedule Visit / Inquiry</button>
               </article>
             ))}
           </div>

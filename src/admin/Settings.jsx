@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Download, Upload, Trash2 } from 'lucide-react'
 import { today, downloadJson, isValidBackup, upgrade } from '../utils/storage'
-import { EmailAuthProvider, reauthenticateWithCredential, sendPasswordResetEmail, updatePassword } from 'firebase/auth'
-import { auth, ADMIN_EMAIL } from '../firebase'
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
+import { auth } from '../firebase'
 import { run, saveDetails, addPhoto as createPhoto, editPhoto, deletePhoto, importBackup } from '../data/db'
 import { Field } from '../components/ui'
 
 const detailFields = [
   ['headline', 'Landing page headline'], ['notice', 'Notice banner (empty hides it)'], ['rentNote', 'Rent highlight'],
-  ['deposit2', '2-Seater security deposit (₹)', 'number'], ['deposit3', '3-Seater security deposit (₹)', 'number'],
+  ['rent1', 'Single Seater rent shown on website (₹ per bed)', 'number'], ['deposit1', 'Single Seater security deposit (₹)', 'number'],
+  ['rent2', '2-Seater rent shown on website (₹ per bed)', 'number'], ['deposit2', '2-Seater security deposit (₹)', 'number'],
+  ['rent3', '3-Seater rent shown on website (₹ per bed)', 'number'], ['deposit3', '3-Seater security deposit (₹)', 'number'],
   ['name', 'PG name'], ['owner', 'Owner name'], ['phone', 'Phone / WhatsApp (with +91)'], ['email', 'Email', 'email'],
   ['address', 'Address'], ['plusCode', 'Google Plus Code'], ['mapsUrl', 'Google Maps link', 'url'], ['apkUrl', 'APK download URL'],
 ]
@@ -32,9 +34,6 @@ function ChangePassword() {
       setMessage(err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' ? 'Current password is incorrect.' : err.message)
     }
   }
-  const reset = () => sendPasswordResetEmail(auth, ADMIN_EMAIL)
-    .then(() => setMessage(`Reset email sent to ${ADMIN_EMAIL}. Check spam too.`))
-    .catch((err) => setMessage(err.message))
   return (
     <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
       {[['current', 'Current Password'], ['next', 'New Password'], ['confirm', 'Confirm New Password']].map(([key, label]) => (
@@ -43,7 +42,6 @@ function ChangePassword() {
         </Field>
       ))}
       <button className="btn-primary">Change password</button>
-      <button type="button" className="btn-outline" onClick={reset}>Send Password Reset Email</button>
       {message && <p role="status" className="text-sm font-medium sm:col-span-3">{message}</p>}
     </form>
   )
@@ -94,17 +92,17 @@ export default function Settings({ state }) {
       <Section title="PG details and notice">
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (e) => {
           e.preventDefault()
-          if (await run(saveDetails({ ...details, deposit2: Number(details.deposit2), deposit3: Number(details.deposit3) }))) setSaved('Saved.')
+          if (await run(saveDetails({ ...details, deposit1: Number(details.deposit1), deposit2: Number(details.deposit2), deposit3: Number(details.deposit3) }))) setSaved('Saved.')
         }}>
           {detailFields.map(([key, label, type = 'text']) => (
             <Field key={key} label={label}>
-              <input className="input" type={type} required={key !== 'notice'} value={details[key]} onChange={(e) => { setDetails({ ...details, [key]: e.target.value }); setSaved('') }} />
+              <input className="input" type={type} required={key !== 'notice' && !key.startsWith('rent')} min={type === 'number' ? 0 : undefined} value={details[key]} onChange={(e) => { setDetails({ ...details, [key]: e.target.value }); setSaved('') }} />
             </Field>
           ))}
           <button className="btn-primary">Save details</button>
           <p role="status" className="self-center text-sm">{saved}</p>
         </form>
-        <p className="text-xs text-slate-500">Rent shown on the website is the lowest per-bed rent for each room type. Edit it in Rooms.</p>
+        <p className="text-xs text-slate-500">Leave a website rent empty to show the rent (or range) from Rooms. This changes the website only, not what residents are billed.</p>
       </Section>
 
       <Section title="Photo gallery">

@@ -3,6 +3,7 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 // Local calendar date (toISOString would give yesterday before 05:30 in India).
 export const today = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const typeName = (type) => (type === 1 ? 'Single Seater' : `${type}-Seater`)
 export const thisMonth = () => today().slice(0, 7)
 export const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`
 
@@ -44,13 +45,14 @@ export const activeIn = (state, roomId) => state.tenants.filter((t) => t.status 
 export const vacantIn = (state, room) => Math.max(0, room.type - room.occupiedBeds)
 
 export function summarise(state) {
-  return [2, 3].map((type) => {
+  return [1, 2, 3].map((type) => {
     const rooms = state.rooms.filter((r) => r.type === type)
     return {
       type,
       rooms: rooms.length,
       vacant: rooms.reduce((sum, r) => sum + vacantIn(state, r), 0),
       rent: rooms.length ? Math.min(...rooms.map((r) => r.rent)) : 0,
+      maxRent: rooms.length ? Math.max(...rooms.map((r) => r.rent)) : 0,
     }
   })
 }

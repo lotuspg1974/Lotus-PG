@@ -95,7 +95,7 @@ export function saveRoom({ id, number, floor, type, rent, meter }) {
   return runTransaction(db, async (tx) => {
     const room = (await tx.get(ref('rooms', id))).data()
     if (!room) throw new Error('This room was removed on another device.')
-    if (room.beds.some((bed) => bed > type)) throw new Error('A resident occupies bed 3. Check them out first.')
+    if (room.beds.some((bed) => bed > type)) throw new Error('A resident is in a higher bed number. Move or check them out first.')
     tx.update(ref('rooms', id), fields)
   })
 }

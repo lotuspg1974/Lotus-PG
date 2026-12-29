@@ -12,7 +12,7 @@ Do the steps in this order.
 3. **Build -> Firestore Database -> Create database**: choose **Standard edition**, location **asia-south1 (Mumbai)**, and **production mode**.
 
 ### 2. Create the only admin user
-1. **Authentication -> Users -> Add user**: email `pradeepayush1974@gmail.com`, with a new strong password (10+ characters). This password is separate from the Gmail password.
+1. **Authentication -> Users -> Add user**: email `lotuspg1974@gmail.com`, with a new strong password (10+ characters). This password is separate from the Gmail password.
 2. **Authentication -> Settings -> User actions**: untick **Enable create (sign-up)** and save. This stops strangers creating accounts.
 
 ### 3. Paste the security rules
@@ -23,7 +23,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
-      return request.auth != null && request.auth.token.email == 'pradeepayush1974@gmail.com';
+      return request.auth != null && request.auth.token.email == 'lotuspg1974@gmail.com';
     }
     // Public website: read only
     match /rooms/{id}       { allow read: if true; allow write: if isAdmin(); }
@@ -63,7 +63,7 @@ Open the site, click **Admin Login**, sign in, then click **Initialize Default R
 ## Good to know
 - **Moving old records:** on the device with the old version, use **Settings -> Export Data Backup** before upgrading, then **Import Backup** after logging in. Import replaces all online records.
 - **Backups** contain phone and ID numbers. Keep them private and never upload them to GitHub.
-- **Forgot password:** use **Send Password Reset Email** on the login screen.
+- **Forgot password:** in Firebase Console -> Authentication -> Users, delete the admin user and add it again with the same email and a new password. Records are not affected.
 - **Shared computers:** the login is remembered, so click **Log out**.
 - **Android app:** put `lotus-pg-app.apk` in `public/downloads/`, or set another APK URL in Settings. No app is included.
 
