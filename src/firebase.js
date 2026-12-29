@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
-export const ADMIN_EMAIL = 'pradeepayush1974@gmail.com'
+export const ADMIN_EMAIL = 'lotuspg1974@gmail.com'
 
 const env = import.meta.env
 const config = {
