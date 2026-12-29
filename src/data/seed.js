@@ -2,7 +2,7 @@ export const defaultDetails = {
   name: 'Lotus PG',
   owner: 'Pradeep Chaudhary',
   phone: '+91 8802587934',
-  email: 'pradeepayush1974@gmail.com',
+  email: 'lotuspg1974@gmail.com',
   address: 'Lotus PG, N11, Rasoolpur Nawada, B Block, Sector 62, Noida, Uttar Pradesh 201309',
   plusCode: 'J999+HG Noida, Uttar Pradesh',
   mapsUrl: 'https://maps.app.goo.gl/gFCqrg1Hx7PuGPiA6',
