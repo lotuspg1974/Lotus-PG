@@ -25,3 +25,14 @@ section[id] { scroll-margin-top: 5rem; }
   input, select, textarea { font-size: 16px !important; }
   button, .btn-primary, .btn-outline, .btn-danger, .btn-accent { min-height: 2.5rem; }
 }
+
+/* Tells the browser to draw its own controls (calendar and month icons, dropdowns,
+   number arrows, checkboxes, file buttons, scrollbars) to match the theme. */
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+input, select, textarea { accent-color: var(--color-emerald-600); }
+input[type='file']::file-selector-button {
+  margin-right: 0.75rem; border: 1px solid currentColor; border-radius: 999px; padding: 0.25rem 0.75rem;
+  background: transparent; color: inherit; cursor: pointer;
+}
+input::-webkit-calendar-picker-indicator { cursor: pointer; }
