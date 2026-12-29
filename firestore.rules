@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'pradeepayush1974@gmail.com';
+    }
+    // Public website: read only
+    match /rooms/{id}       { allow read: if true; allow write: if isAdmin(); }
+    match /gallery/{id}     { allow read: if true; allow write: if isAdmin(); }
+    match /pgSettings/{id}  { allow read: if true; allow write: if isAdmin(); }
+    // Private records: admin only
+    match /tenants/{id}          { allow read, write: if isAdmin(); }
+    match /rentLedger/{id}       { allow read, write: if isAdmin(); }
+    match /electricityBills/{id} { allow read, write: if isAdmin(); }
+  }
+}

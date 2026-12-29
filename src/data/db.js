@@ -1,0 +1,182 @@
+// All Firestore reads and writes live here.
+import { useEffect, useState } from 'react'
+import { collection, deleteDoc, doc, onSnapshot, runTransaction, setDoc, updateDoc, writeBatch, getDocs } from 'firebase/firestore'
+import { db } from '../firebase'
+import { uid } from '../utils/storage'
+import { defaultDetails, sampleRooms, sampleGallery } from './seed'
+
+const settingsRef = () => doc(db, 'pgSettings', 'info')
+const ref = (name, id) => doc(db, name, id)
+const rentId = (e) => `${e.tenantId}_${e.month}`
+const billId = (b) => `${b.roomId}_${b.month}`
+const without = ({ id, ...rest }) => rest
+
+// Real-time list. Returns null until the first answer from Firestore.
+function useCollection(name, enabled, onError) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    if (!db || !enabled) return setRows(null)
+    return onSnapshot(collection(db, name),
+      (snap) => setRows(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
+      (err) => onError(`${name}: ${err.message}`))
+  }, [name, enabled, onError])
+  return rows
+}
+
+const byNumber = (a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })
+const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0)
+
+export function useLiveData(isAdmin) {
+  const [error, setError] = useState('')
+  const [details, setDetails] = useState(null)
+  useEffect(() => {
+    if (!db) return
+    return onSnapshot(settingsRef(), (snap) => setDetails({ ...defaultDetails, ...snap.data() }), (err) => setError(`pgSettings: ${err.message}`))
+  }, [])
+  const rooms = useCollection('rooms', true, setError)
+  const gallery = useCollection('gallery', true, setError)
+  const tenants = useCollection('tenants', isAdmin, setError)
+  const rent = useCollection('rentLedger', isAdmin, setError)
+  const bills = useCollection('electricityBills', isAdmin, setError)
+
+  return {
+    error,
+    publicReady: Boolean(rooms),
+    adminReady: Boolean(details && rooms && gallery && tenants && rent && bills),
+    state: {
+      version: 1,
+      details: details ?? defaultDetails,
+      rooms: [...(rooms ?? [])].sort(byNumber),
+      gallery: db ? [...(gallery ?? [])].sort(byOrder) : sampleGallery(),
+      tenants: tenants ?? [],
+      rent: rent ?? [],
+      bills: bills ?? [],
+    },
+  }
+}
+
+// Shows a message instead of failing silently. Resolves to true on success.
+export async function run(promise) {
+  try {
+    await promise
+    return true
+  } catch (err) {
+    window.alert(`Not saved: ${err.message}`)
+    return false
+  }
+}
+
+async function commit(operations) {
+  for (let i = 0; i < operations.length; i += 400) {
+    const batch = writeBatch(db)
+    operations.slice(i, i + 400).forEach((op) => op(batch))
+    await batch.commit()
+  }
+}
+
+export const saveDetails = (details) => setDoc(settingsRef(), details)
+
+export const initialiseDefaults = () => commit([
+  (b) => b.set(settingsRef(), defaultDetails, { merge: true }),
+  ...sampleRooms().map((room) => (b) => b.set(ref('rooms', room.id), without(room))),
+  ...sampleGallery().map((g) => (b) => b.set(ref('gallery', g.id), without(g))),
+])
+
+export const addPhoto = (photo) => setDoc(ref('gallery', uid()), { ...photo, order: Date.now() })
+export const editPhoto = (id, patch) => updateDoc(ref('gallery', id), patch)
+export const deletePhoto = (id) => deleteDoc(ref('gallery', id))
+
+// `beds` holds only bed numbers (no names), so visitors can safely read vacancies.
+const bedFields = (beds) => ({ beds, occupiedBeds: beds.length })
+
+export function saveRoom({ id, number, floor, type, rent, meter }) {
+  const fields = { number, floor, type, capacity: type, rent, meter }
+  if (!id) return setDoc(ref('rooms', uid()), { ...fields, ...bedFields([]) })
+  return runTransaction(db, async (tx) => {
+    const room = (await tx.get(ref('rooms', id))).data()
+    if (!room) throw new Error('This room was removed on another device.')
+    if (room.beds.some((bed) => bed > type)) throw new Error('A resident occupies bed 3. Check them out first.')
+    tx.update(ref('rooms', id), fields)
+  })
+}
+
+export async function deleteRoom(roomId, bills) {
+  await runTransaction(db, async (tx) => {
+    const room = (await tx.get(ref('rooms', roomId))).data()
+    if (room?.occupiedBeds) throw new Error('This room has residents. Check them out first.')
+    tx.delete(ref('rooms', roomId))
+  })
+  await commit(bills.filter((x) => x.roomId === roomId).map((x) => (b) => b.delete(ref('electricityBills', x.id))))
+}
+
+// Check-in, edit, room move and check-out. The transaction stops two devices filling one bed.
+export function saveTenant(tenant) {
+  const id = tenant.id || uid()
+  return runTransaction(db, async (tx) => {
+    const old = tenant.id ? (await tx.get(ref('tenants', id))).data() : null
+    if (tenant.id && old?.status !== 'Active') throw new Error('This resident was already checked out or removed.')
+    const roomIds = [...new Set([old?.roomId, tenant.roomId].filter(Boolean))]
+    const beds = {}
+    for (const roomId of roomIds) {
+      const snap = await tx.get(ref('rooms', roomId))
+      if (!snap.exists()) throw new Error('That room no longer exists.')
+      beds[roomId] = [...snap.data().beds]
+    }
+    if (old) beds[old.roomId] = beds[old.roomId].filter((bed) => bed !== old.bed)
+    if (tenant.status === 'Active') {
+      if (beds[tenant.roomId].includes(tenant.bed)) throw new Error('That bed was just taken. Choose another.')
+      beds[tenant.roomId].push(tenant.bed)
+    }
+    roomIds.forEach((roomId) => tx.update(ref('rooms', roomId), bedFields(beds[roomId])))
+    tx.set(ref('tenants', id), without(tenant))
+  })
+}
+
+// Read-then-write inside a transaction so payments from two devices are not lost.
+function change(name, id, fallback, update) {
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref(name, id))
+    const current = snap.exists() ? snap.data() : fallback
+    if (!current) throw new Error('This record was removed on another device.')
+    tx.set(ref(name, id), without(update(current)))
+  })
+}
+
+export const changeRent = (entry, update) => change('rentLedger', entry.id || rentId(entry), entry, update)
+export const changeShare = (bill, tenantId, update) => change('electricityBills', bill.id, null,
+  (current) => ({ ...current, shares: current.shares.map((x) => (x.tenantId === tenantId ? update(x) : x)) }))
+
+export function saveBill(bill, updateMeter) {
+  const id = bill.id || billId(bill)
+  return runTransaction(db, async (tx) => {
+    const old = (await tx.get(ref('electricityBills', id))).data()
+    const shares = bill.shares.map((x) => ({ ...x, payments: old?.shares.find((o) => o.tenantId === x.tenantId)?.payments ?? [] }))
+    tx.set(ref('electricityBills', id), without({ ...bill, shares }))
+    if (updateMeter) tx.update(ref('rooms', bill.roomId), { meter: bill.curr })
+  })
+}
+export const deleteBill = (id) => deleteDoc(ref('electricityBills', id))
+
+// Replaces everything with a backup file (including backups from the old browser-only version).
+export async function importBackup(data) {
+  const names = ['rooms', 'gallery', 'tenants', 'rentLedger', 'electricityBills']
+  const rooms = data.rooms.map((room) => {
+    const beds = data.tenants.filter((t) => t.status === 'Active' && t.roomId === room.id).map((t) => t.bed)
+    return { ...room, capacity: room.type, ...bedFields(beds) }
+  })
+  const incoming = {
+    rooms,
+    gallery: data.gallery.map((g, i) => ({ ...g, order: g.order ?? i })),
+    tenants: data.tenants,
+    rentLedger: data.rent.map((e) => ({ ...e, id: rentId(e) })),
+    electricityBills: data.bills.map((b) => ({ ...b, id: billId(b) })),
+  }
+  const operations = [(b) => b.set(settingsRef(), { ...defaultDetails, ...data.details })]
+  for (const name of names) {
+    const keep = new Set(incoming[name].map((x) => x.id))
+    const existing = await getDocs(collection(db, name))
+    incoming[name].forEach((x) => operations.push((b) => b.set(ref(name, x.id), without(x))))
+    existing.docs.filter((d) => !keep.has(d.id)).forEach((d) => operations.push((b) => b.delete(d.ref)))
+  }
+  await commit(operations)
+}

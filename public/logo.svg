@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Lotus PG logo">
+<rect width="512" height="512" rx="112" fill="#064e3b"/>
+<g transform="translate(256 345)"><path d="M0 0 C -55 -52.5 -38.5 -112.5 0 -150 C 38.5 -112.5 55 -52.5 0 0Z" fill="#f9a8d4" stroke="#fff" stroke-width="5" transform="rotate(-78)"/><path d="M0 0 C -55 -52.5 -38.5 -112.5 0 -150 C 38.5 -112.5 55 -52.5 0 0Z" fill="#f9a8d4" stroke="#fff" stroke-width="5" transform="rotate(78)"/><path d="M0 0 C -62 -62.99999999999999 -43.4 -135.0 0 -180 C 43.4 -135.0 62 -62.99999999999999 0 0Z" fill="#f472b6" stroke="#fff" stroke-width="5" transform="rotate(-42)"/><path d="M0 0 C -62 -62.99999999999999 -43.4 -135.0 0 -180 C 43.4 -135.0 62 -62.99999999999999 0 0Z" fill="#f472b6" stroke="#fff" stroke-width="5" transform="rotate(42)"/><path d="M0 0 C -70 -75.25 -49.0 -161.25 0 -215 C 49.0 -161.25 70 -75.25 0 0Z" fill="#db2777" stroke="#fff" stroke-width="5" transform="rotate(0)"/></g>
+<path d="M92 372 Q256 450 420 372 Q340 366 256 385 Q172 366 92 372Z" fill="#34d399"/>
+</svg>
