@@ -1,3 +1,5 @@
+import { inApp, sendToApp } from './app'
+
 // Files are kept inside Firestore (free plan), where one document must stay under 1 MB.
 export const MAX_PDF_KB = 700
 
@@ -35,5 +37,6 @@ export async function readPdf(file) {
 }
 
 export function downloadDataUrl(dataUrl, filename) {
+  if (inApp()) return sendToApp(filename, dataUrl)
   Object.assign(document.createElement('a'), { href: dataUrl, download: filename }).click()
 }

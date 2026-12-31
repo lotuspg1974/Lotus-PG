@@ -12,10 +12,11 @@ const prefersDark = () => {
 }
 
 export default function App() {
-  const [view, setView] = useState('landing') // 'landing' | 'login' | 'dashboard'
+  // The Android app opens the site with #admin to go straight to the login.
+  const [view, setView] = useState(() => (window.location.hash === '#admin' ? 'login' : 'landing')) // 'landing' | 'login' | 'dashboard'
   const [isAdmin, setAdmin] = useState(false)
   const [dark, setDark] = useState(prefersDark)
-  const { state, publicReady, adminReady, error, ownerPhoto, mailUrl, cleanupDays } = useLiveData(isAdmin)
+  const { state, publicReady, adminReady, error, ownerPhoto, mailUrl, cleanupDays, profiles, statements } = useLiveData(isAdmin)
 
   useEffect(() => {
     if (!auth) return
@@ -33,7 +34,7 @@ export default function App() {
   if (view !== 'landing') {
     if (!isAdmin) return <AdminLogin onBack={() => setView('landing')} onSuccess={() => setView('dashboard')} />
     return (
-      <AdminDashboard state={state} ready={adminReady} error={error} ownerPhoto={ownerPhoto} mailUrl={mailUrl} cleanupDays={cleanupDays} theme={theme}
+      <AdminDashboard state={state} ready={adminReady} error={error} ownerPhoto={ownerPhoto} mailUrl={mailUrl} cleanupDays={cleanupDays} profiles={profiles} statements={statements} theme={theme}
         onView={() => setView('landing')} onLogout={() => { setView('landing'); signOut(auth) }} />
     )
   }

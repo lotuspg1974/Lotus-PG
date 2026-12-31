@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { deleteTenants } from '../data/db'
 import { deletionDate, recordedDue, today } from '../utils/storage'
-import { LayoutDashboard, BedDouble, Users, ReceiptIndianRupee, Settings, LogOut, Globe } from 'lucide-react'
+import { BadgeCheck, LayoutDashboard, BedDouble, Users, ReceiptIndianRupee, Settings, LogOut, Globe } from 'lucide-react'
 import { Brand, ThemeToggle } from '../components/ui'
 import Overview from './Overview'
 import Rooms from './Rooms'
 import Tenants from './Tenants'
 import Billing from './Billing'
 import SettingsPanel from './Settings'
+import Profiles from './Profiles'
+import { syncStatements } from '../data/portal'
 
 const tabs = [
   ['Overview', LayoutDashboard, Overview], ['Rooms', BedDouble, Rooms], ['Tenants', Users, Tenants],
-  ['Billing', ReceiptIndianRupee, Billing], ['Settings', Settings, SettingsPanel],
+  ['Billing', ReceiptIndianRupee, Billing], ['Verify', BadgeCheck, Profiles], ['Settings', Settings, SettingsPanel],
 ]
 
-export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhoto, cleanupDays, theme, onView, onLogout }) {
+export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhoto, cleanupDays, profiles, statements, theme, onView, onLogout }) {
   const [tab, setTab] = useState('Overview')
   const cleaning = useRef(false)
   const [cleaned, setCleaned] = useState('')
@@ -28,6 +30,15 @@ export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhot
       .then(() => { setCleaned(`Automatically deleted past residents: ${old.map((t) => t.name).join(', ')}.`); cleaning.current = false })
       .catch((err) => setCleaned(`Automatic deletion failed: ${err.message}`))
   }, [ready, cleanupDays, state])
+  const syncing = useRef(false)
+  useEffect(() => {
+    if (!ready || !profiles || !statements || syncing.current) return
+    syncing.current = true
+    syncStatements(state, profiles, statements)
+      .catch((err) => setCleaned(`Resident app data not updated: ${err.message}`))
+      .finally(() => { syncing.current = false })
+  }, [ready, state, profiles, statements])
+  const pending = profiles?.filter((p) => p.status === 'pending').length
   const Panel = tabs.find(([name]) => name === tab)[2]
   return (
     <div className="min-h-screen md:flex">
@@ -37,7 +48,7 @@ export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhot
           {tabs.map(([name, Icon]) => (
             <button key={name} onClick={() => setTab(name)} aria-current={tab === name ? 'page' : undefined}
               className={`btn flex-col !gap-1 !rounded-xl !px-1 !text-xs md:flex-row md:!gap-2 md:!rounded-full md:!text-sm md:justify-start md:!px-4 ${tab === name ? 'bg-emerald-700 text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
-              <Icon size={18} />{name}
+              <Icon size={18} />{name}{name === 'Verify' && pending > 0 && ` (${pending})`}
             </button>
           ))}
           <button className="btn flex-col !gap-1 !rounded-xl !px-1 !text-xs md:flex-row md:!gap-2 md:!rounded-full md:!text-sm md:mt-4 md:justify-start md:!px-4" onClick={onView}><Globe size={18} />View website</button>
@@ -48,7 +59,7 @@ export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhot
         {error && <p role="alert" className="card !border-red-400 text-red-600">Cannot reach the database. {error}</p>}
         <h1 className="text-2xl font-extrabold">{tab}</h1>
         {cleaned && <p role="status" className="card text-sm font-medium">{cleaned}</p>}
-        {ready ? <Panel state={state} mailUrl={mailUrl} ownerPhoto={ownerPhoto} cleanupDays={cleanupDays} /> : !error && <p className="text-slate-500">Loading records…</p>}
+        {ready ? <Panel state={state} mailUrl={mailUrl} ownerPhoto={ownerPhoto} cleanupDays={cleanupDays} profiles={profiles} /> : !error && <p className="text-slate-500">Loading records…</p>}
       </main>
     </div>
   )

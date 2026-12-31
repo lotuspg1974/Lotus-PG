@@ -5,6 +5,7 @@ import {
   Sparkles, WashingMachine, Bath, Bike, Gauge, DoorClosed, Check, Megaphone, ExternalLink,
 } from 'lucide-react'
 import { rupees, summarise, typeName } from '../utils/storage'
+import { openLink } from '../utils/app'
 import { Brand, ThemeToggle, Modal, Field, Badge } from './ui'
 
 const links = [['Rooms & Pricing', 'rooms'], ['Amenities', 'amenities'], ['Photo Gallery', 'gallery'], ['Location', 'location'], ['Download App', 'app']]
@@ -41,7 +42,7 @@ function VisitModal({ phone, initialType, onClose }) {
   ].filter(Boolean).join('\n')
   return (
     <Modal title="Schedule Visit / Inquiry" onClose={onClose}>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); window.open(wa(phone, message), '_blank', 'noopener'); onClose() }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); openLink(wa(phone, message)); onClose() }}>
         <Field label="Your name"><input className="input" required value={form.name} onChange={set('name')} /></Field>
         <Field label="Room preference">
           <select className="input" value={form.type} onChange={set('type')}>
@@ -227,7 +228,7 @@ export default function LandingPage({ state, ownerPhoto, ready, theme, onAdmin }
             <div className="flex-1">
               <h2 className="text-2xl font-extrabold">Download the Lotus PG Android App</h2>
               <ul className="mt-4 space-y-2 text-sm">
-                {['Check monthly rent and electricity bills', 'View sub-meter readings', 'Raise maintenance requests', 'Receive instant PG notices']
+                {['Sign up and get your profile verified', 'Check monthly rent and electricity dues', 'View sub-meter readings', 'Download your paid receipts']
                   .map((h) => <li key={h} className="flex items-center gap-2"><Check size={16} />{h}</li>)}
               </ul>
               <button className="btn mt-6 bg-white text-pink-700" onClick={() => setAppOpen(true)}><Download size={16} />{apk ? 'Get the app' : 'App coming soon'}</button>

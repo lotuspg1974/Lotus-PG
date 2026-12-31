@@ -1,3 +1,5 @@
+import { inApp, sendToApp } from './app'
+
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 
 // Local calendar date (toISOString would give yesterday before 05:30 in India).
@@ -87,6 +89,11 @@ export function isValidBackup(data) {
 }
 
 export function downloadFile(filename, content, type) {
+  if (inApp()) {
+    const reader = new FileReader()
+    reader.onload = () => sendToApp(filename, reader.result)
+    return reader.readAsDataURL(new Blob([content], { type }))
+  }
   const url = URL.createObjectURL(new Blob([content], { type }))
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
   a.click()

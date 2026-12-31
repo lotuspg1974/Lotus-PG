@@ -49,6 +49,8 @@ export function useLiveData(isAdmin) {
     // A missing rule here only disables email, so it does not raise the database error banner.
     return onSnapshot(ref('privateSettings', 'mail'), (snap) => setMailUrl(snap.data()?.url ?? ''), () => setMailUrl(''))
   }, [isAdmin])
+  const profiles = useCollection('tenantProfiles', isAdmin, setError)
+  const statements = useCollection('statements', isAdmin, setError)
   const rooms = useCollection('rooms', true, setError)
   const gallery = useCollection('gallery', true, setError)
   const tenants = useCollection('tenants', isAdmin, setError)
@@ -62,6 +64,8 @@ export function useLiveData(isAdmin) {
     ownerPhoto,
     mailUrl,
     cleanupDays,
+    profiles,
+    statements,
     state: {
       version: 1,
       details: details ?? defaultDetails,
