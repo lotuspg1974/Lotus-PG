@@ -4,26 +4,48 @@ import { db } from '../firebase'
 import { today, thisMonth } from '../utils/storage'
 import { cleanPhone, phoneError } from '../utils/validate'
 import { accounts } from '../utils/accounts'
+import { bedFields } from './db'
 
 const ref = (name, id) => doc(db, name, id)
 
-// Links an app account to a resident record and copies only the details the record is missing.
-export function verifyProfile(uid, tenantId) {
+// What the admin has already seen. Anything different later counts as an update.
+const KEYS = ['name', 'mobile', 'emergency', 'org', 'email', 'idType', 'idNumber', 'photo', 'aadhaarAt', 'aadhaarName']
+const snapshot = (p) => Object.fromEntries(KEYS.map((k) => [k, p[k] ?? '']))
+const same = (k, a, b) => (['mobile', 'emergency'].includes(k) ? cleanPhone(a) === cleanPhone(b) : String(a).toLowerCase() === String(b).toLowerCase())
+
+export function changedKeys(profile, tenant) {
+  const base = profile.seen ?? { ...tenant, aadhaarAt: '', aadhaarName: profile.aadhaarName }
+  return KEYS.filter((k) => profile[k] && !same(k, profile[k], base[k] ?? ''))
+}
+
+// Approves a new resident (creating the tenant in the chosen bed), or accepts an update.
+export function approveProfile(uid, { tenantId, roomId, bed }) {
   return runTransaction(db, async (tx) => {
     const profile = (await tx.get(ref('tenantProfiles', uid))).data()
-    const tenant = (await tx.get(ref('tenants', tenantId))).data()
+    if (!profile) throw new Error('This profile no longer exists.')
+    const id = tenantId || uid
+    const old = (await tx.get(ref('tenants', id))).data()
     const file = (await tx.get(ref('profileFiles', uid))).data()
-    if (!profile || !tenant) throw new Error('The profile or resident record no longer exists.')
-    const next = { ...tenant }
-    if (!next.emergency && profile.emergency && !phoneError(profile.emergency) && cleanPhone(profile.emergency) !== next.mobile) next.emergency = cleanPhone(profile.emergency)
-    for (const key of ['email', 'org', 'photo']) if (!next[key] && profile[key]) next[key] = profile[key]
-    if (!next.idNumber && profile.idNumber) Object.assign(next, { idType: profile.idType, idNumber: profile.idNumber })
-    if (!next.hasAadhaar && file?.data) {
-      tx.set(ref('tenantFiles', `${tenantId}_aadhaar`), { tenantId, name: file.name, data: file.data })
+    let next = old && { ...old }
+    let room
+    if (!next) {
+      room = (await tx.get(ref('rooms', roomId))).data()
+      if (!room || room.beds.includes(bed)) throw new Error('That bed is not free. Choose another.')
+      next = {
+        name: '', mobile: '', emergency: '', email: '', org: '', idType: 'Aadhaar', idNumber: '', photo: '',
+        roomId, bed, rent: room.rent, deposit: 0, checkIn: today(), status: 'Active', checkOut: '', notes: '', hasAadhaar: false,
+      }
+    }
+    for (const key of ['name', 'org', 'email', 'photo']) if (profile[key]) next[key] = profile[key]
+    for (const key of ['mobile', 'emergency']) if (profile[key] && !phoneError(profile[key])) next[key] = cleanPhone(profile[key])
+    if (profile.idNumber) Object.assign(next, { idType: profile.idType, idNumber: profile.idNumber })
+    if (file?.data) {
+      tx.set(ref('tenantFiles', `${id}_aadhaar`), { tenantId: id, name: file.name, data: file.data })
       next.hasAadhaar = true
     }
-    tx.set(ref('tenants', tenantId), next)
-    tx.set(ref('tenantProfiles', uid), { ...profile, status: 'verified', tenantId, note: '' })
+    if (room) tx.update(ref('rooms', roomId), bedFields([...room.beds, bed]))
+    tx.set(ref('tenants', id), next)
+    tx.set(ref('tenantProfiles', uid), { ...profile, status: 'verified', tenantId: id, note: '', seen: snapshot(profile) })
   })
 }
 

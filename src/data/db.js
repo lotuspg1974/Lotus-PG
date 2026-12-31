@@ -114,7 +114,7 @@ export const editPhoto = (id, patch) => updateDoc(ref('gallery', id), patch)
 export const deletePhoto = (id) => deleteDoc(ref('gallery', id))
 
 // `beds` holds only bed numbers (no names), so visitors can safely read vacancies.
-const bedFields = (beds) => ({ beds, occupiedBeds: beds.length })
+export const bedFields = (beds) => ({ beds, occupiedBeds: beds.length })
 
 export function saveRoom({ id, number, floor, type, rent, meter }) {
   const fields = { number, floor, type, capacity: type, rent, meter }

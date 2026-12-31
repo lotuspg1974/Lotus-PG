@@ -69,6 +69,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'idType': _idType,
         'photo': _photo,
         'aadhaarName': _pdfName,
+        if (_pdfData != null) 'aadhaarAt': DateTime.now().millisecondsSinceEpoch,
         'email': widget.user.email,
         // New and rejected profiles go back to the owner for checking.
         if (status == null || status == 'rejected') 'status': 'pending',

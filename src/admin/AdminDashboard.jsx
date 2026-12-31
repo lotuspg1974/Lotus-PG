@@ -8,7 +8,7 @@ import Rooms from './Rooms'
 import Tenants from './Tenants'
 import Billing from './Billing'
 import SettingsPanel from './Settings'
-import Profiles from './Profiles'
+import Profiles, { needsReview } from './Profiles'
 import { syncStatements } from '../data/portal'
 
 const tabs = [
@@ -38,7 +38,7 @@ export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhot
       .catch((err) => setCleaned(`Resident app data not updated: ${err.message}`))
       .finally(() => { syncing.current = false })
   }, [ready, state, profiles, statements])
-  const pending = profiles?.filter((p) => p.status === 'pending').length
+  const pending = profiles?.filter((p) => needsReview(state, p)).length
   const Panel = tabs.find(([name]) => name === tab)[2]
   return (
     <div className="min-h-screen md:flex">
