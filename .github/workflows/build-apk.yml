@@ -1,0 +1,70 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/build-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+      APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+      SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+      PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check secrets
+        run: |
+          for name in API_KEY APP_ID SENDER_ID PROJECT_ID KEYSTORE_BASE64 KEYSTORE_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::Missing secret for $name (see README, Android app)"; exit 1; }
+          done
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build
+        working-directory: app
+        run: |
+          flutter create --platforms=android --org com.lotuspg --project-name lotus_pg_app .
+          rm -rf test
+          python3 tool/configure_android.py
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+          flutter pub get
+          dart run flutter_launcher_icons
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          flutter build apk --release --target-platform android-arm,android-arm64 \
+            --build-name="1.0.${GITHUB_RUN_NUMBER}" --build-number="${GITHUB_RUN_NUMBER}" \
+            --dart-define=API_KEY="$API_KEY" --dart-define=APP_ID="$APP_ID" \
+            --dart-define=SENDER_ID="$SENDER_ID" --dart-define=PROJECT_ID="$PROJECT_ID" \
+            --dart-define=SITE_URL="https://${owner}.github.io/${GITHUB_REPOSITORY#*/}/"
+      - name: Publish APK to the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p public/downloads
+          cp app/build/app/outputs/flutter-apk/app-release.apk public/downloads/lotus-pg-app.apk
+          echo "{\"build\": ${GITHUB_RUN_NUMBER}, \"version\": \"1.0.${GITHUB_RUN_NUMBER}\"}" > public/downloads/version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/downloads/lotus-pg-app.apk public/downloads/version.json
+          git commit -m "Android app 1.0.${GITHUB_RUN_NUMBER}"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          # A push made by a workflow does not start other workflows, so start the site deploy here.
+          gh workflow run deploy.yml --ref "$GITHUB_REF_NAME"
