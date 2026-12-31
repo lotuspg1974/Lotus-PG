@@ -20,6 +20,7 @@ dependencies:
   path_provider: ^2.1.0
   share_plus: ^13.2.0
   package_info_plus: any
+  open_filex: any
   pdf: ^3.11.0
   printing: ^5.13.0
 

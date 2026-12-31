@@ -8,7 +8,7 @@ links = ''.join(
     for s in ('https', 'tel', 'mailto'))
 assert 'android:label="lotus_pg_app"' in text, 'Flutter manifest template changed'
 text = text.replace('android:label="lotus_pg_app"', 'android:label="Lotus PG"')
-text = text.replace('<application', f'<uses-permission android:name="android.permission.INTERNET"/>\n    <queries>{links}</queries>\n    <application', 1)
+text = text.replace('<application', f'<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <queries>{links}</queries>\n    <application', 1)
 manifest.write_text(text)
 
 gradle = pathlib.Path('android/app/build.gradle.kts')
