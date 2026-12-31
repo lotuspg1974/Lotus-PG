@@ -53,18 +53,12 @@ jobs:
             --dart-define=API_KEY="$API_KEY" --dart-define=APP_ID="$APP_ID" \
             --dart-define=SENDER_ID="$SENDER_ID" --dart-define=PROJECT_ID="$PROJECT_ID" \
             --dart-define=SITE_URL="https://${owner}.github.io/${GITHUB_REPOSITORY#*/}/"
-      - name: Publish APK to the website
+      - name: Publish APK (replaces the previous one)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p public/downloads
-          cp app/build/app/outputs/flutter-apk/app-release.apk public/downloads/lotus-pg-app.apk
-          echo "{\"build\": ${GITHUB_RUN_NUMBER}, \"version\": \"1.0.${GITHUB_RUN_NUMBER}\"}" > public/downloads/version.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/downloads/lotus-pg-app.apk public/downloads/version.json
-          git commit -m "Android app 1.0.${GITHUB_RUN_NUMBER}"
-          git pull --rebase origin "$GITHUB_REF_NAME"
-          git push origin "HEAD:$GITHUB_REF_NAME"
-          # A push made by a workflow does not start other workflows, so start the site deploy here.
+          cp app/build/app/outputs/flutter-apk/app-release.apk lotus-pg-app.apk
+          echo "{\"build\": ${GITHUB_RUN_NUMBER}, \"version\": \"1.0.${GITHUB_RUN_NUMBER}\"}" > version.json
+          gh release view app >/dev/null 2>&1 || gh release create app --title "Android app" --notes "Latest Lotus PG app"
+          gh release upload app lotus-pg-app.apk version.json --clobber
           gh workflow run deploy.yml --ref "$GITHUB_REF_NAME"

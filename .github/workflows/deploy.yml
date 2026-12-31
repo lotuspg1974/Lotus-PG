@@ -24,6 +24,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Add the latest Android app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view app >/dev/null 2>&1; then gh release download app --dir public/downloads --clobber; fi
       - run: npm run build
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
