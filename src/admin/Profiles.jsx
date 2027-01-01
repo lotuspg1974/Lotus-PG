@@ -87,24 +87,12 @@ function ProfileCard({ state, profile, profiles }) {
 export default function Profiles({ state, profiles }) {
   if (!profiles) return <p className="card text-slate-500">Loading app profiles… If this stays, publish the new Firestore rules.</p>
   const review = profiles.filter((p) => needsReview(state, p) || p.status === 'rejected')
-  const approved = profiles.filter((p) => p.status === 'verified' && !needsReview(state, p))
   return (
     <>
       {!review.length && <p className="card text-slate-500">Nothing to review.</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         {review.map((p) => <ProfileCard key={p.id} state={state} profile={p} profiles={profiles} />)}
       </div>
-      {approved.length > 0 && (
-        <details className="card text-sm">
-          <summary className="cursor-pointer font-bold">Approved app users ({approved.length})</summary>
-          {approved.map((p) => (
-            <div key={p.id} className="mt-3 flex items-center justify-between gap-2">
-              <span>{p.name}</span>
-              <button className="btn-danger" onClick={() => window.confirm(`Remove app access for ${p.name}?`) && run(setProfileStatus(p.id, 'rejected', 'Access removed by the owner.'))}>Remove access</button>
-            </div>
-          ))}
-        </details>
-      )}
     </>
   )
 }

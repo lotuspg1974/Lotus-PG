@@ -12,6 +12,24 @@ class TenantHome extends StatelessWidget {
   const TenantHome({super.key, required this.user});
   final User user;
 
+  /// Fetches the latest data from the server; the open screens update themselves.
+  Future<void> _refresh(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    const server = GetOptions(source: Source.server);
+    try {
+      final db = FirebaseFirestore.instance;
+      await Future.wait([
+        db.doc('tenantProfiles/${user.uid}').get(server),
+        db.doc('pgSettings/info').get(server),
+      ]);
+      // Readable only once the owner has prepared it.
+      await db.doc('statements/${user.uid}').get(server);
+      messenger.showSnackBar(const SnackBar(content: Text('Updated')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not refresh. Check your internet.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final db = FirebaseFirestore.instance;
@@ -24,6 +42,7 @@ class TenantHome extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Lotus PG'),
             actions: [
+              IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: () => _refresh(context)),
               IconButton(
                 tooltip: 'View website',
                 icon: const Icon(Icons.language),
@@ -36,13 +55,17 @@ class TenantHome extends StatelessWidget {
               ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Cannot load your profile.\n${profileSnapshot.error}')))
               : !profileSnapshot.hasData
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        const _Notice(),
-                        _StatusCard(profile: profile, user: user),
-                        if (verified) _Statement(uid: user.uid),
-                      ],
+                  : RefreshIndicator(
+                      onRefresh: () => _refresh(context),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          const _Notice(),
+                          _StatusCard(profile: profile, user: user),
+                          if (verified) _Statement(uid: user.uid),
+                        ],
+                      ),
                     ),
         );
       },

@@ -15,7 +15,7 @@ const detailFields = [
   ['rent2', '2-Seater rent shown on website (₹ per bed)', 'number'], ['deposit2', '2-Seater security deposit (₹)', 'number'],
   ['rent3', '3-Seater rent shown on website (₹ per bed)', 'number'], ['deposit3', '3-Seater security deposit (₹)', 'number'],
   ['name', 'PG name'], ['owner', 'Owner name'], ['phone', 'Phone / WhatsApp (with +91)'], ['email', 'Email', 'email'],
-  ['address', 'Address'], ['plusCode', 'Google Plus Code'], ['mapsUrl', 'Google Maps link', 'url'], ['apkUrl', 'APK download URL'],
+  ['address', 'Address'], ['plusCode', 'Google Plus Code'], ['mapsUrl', 'Google Maps link', 'url'], ['apkUrl', 'APK download URL'], ['totalFloors', 'Total floors (including Ground)', 'number'],
 ]
 
 const Section = ({ title, children }) => <section className="card space-y-3"><h2 className="text-lg font-bold">{title}</h2>{children}</section>
@@ -94,6 +94,7 @@ function MailSetup({ mailUrl }) {
 function detailsError(d) {
   if (phoneError(d.phone)) return `Phone: ${phoneError(d.phone)}`
   if (emailError(d.email)) return emailError(d.email)
+  if (!(Number.isInteger(Number(d.totalFloors)) && d.totalFloors >= 1 && d.totalFloors <= 20)) return 'Total floors must be from 1 to 20.'
   for (const n of [1, 2, 3]) {
     const problem = moneyError(d[`deposit${n}`], 'Deposit') || (d[`rent${n}`] !== '' && moneyError(d[`rent${n}`], 'Website rent', 500, 100000))
     if (problem) return problem
@@ -102,7 +103,7 @@ function detailsError(d) {
 }
 
 export default function Settings({ state, mailUrl, ownerPhoto, cleanupDays }) {
-  const [details, setDetails] = useState(state.details)
+  const [details, setDetails] = useState({ totalFloors: 4, ...state.details })
   const [photo, setPhoto] = useState({ url: '', title: '', category: 'Rooms' })
   const [saved, setSaved] = useState('')
 
@@ -138,7 +139,7 @@ export default function Settings({ state, mailUrl, ownerPhoto, cleanupDays }) {
           e.preventDefault()
           const problem = detailsError(details)
           if (problem) return setSaved(problem)
-          if (await run(saveDetails({ ...details, deposit1: Number(details.deposit1), deposit2: Number(details.deposit2), deposit3: Number(details.deposit3) }))) setSaved('Saved.')
+          if (await run(saveDetails({ ...details, totalFloors: Number(details.totalFloors), deposit1: Number(details.deposit1), deposit2: Number(details.deposit2), deposit3: Number(details.deposit3) }))) setSaved('Saved.')
         }}>
           {detailFields.map(([key, label, type = 'text']) => (
             <Field key={key} label={label}>

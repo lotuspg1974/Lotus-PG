@@ -7,6 +7,8 @@ import { run, saveRoom, deleteRoom } from '../data/db'
 
 const blank = { number: '', floor: 'Ground', type: 2, rent: '', meter: '' }
 
+const floorNames = (count) => Array.from({ length: Number(count) }, (_, i) => (i === 0 ? 'Ground' : `${i}${['th', 'st', 'nd', 'rd'][i % 10 < 4 && (i < 11 || i > 13) ? i % 10 : 0]}`))
+
 export default function Rooms({ state }) {
   const [form, setForm] = useState(null)
   const [error, setError] = useState('')
@@ -72,7 +74,7 @@ export default function Rooms({ state }) {
         <Modal title={form.id ? 'Edit room' : 'Add room'} onClose={() => setForm(null)}>
           <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
             <Field label="Room number / name"><input className="input" required value={form.number} onChange={set('number')} /></Field>
-            <Field label="Floor"><select className="input" value={form.floor} onChange={set('floor')}>{['Ground', '1st', '2nd', '3rd'].map((f) => <option key={f}>{f}</option>)}</select></Field>
+            <Field label="Floor"><select className="input" value={form.floor} onChange={set('floor')}>{[...new Set([...floorNames(state.details.totalFloors ?? 4), form.floor])].map((f) => <option key={f}>{f}</option>)}</select></Field>
             <Field label="Room type"><select className="input" value={form.type} onChange={set('type')}><option value="1">Single Seater</option><option value="2">2-Seater</option><option value="3">3-Seater</option></select></Field>
             <Field label="Monthly rent per bed (₹)"><input className="input" type="number" min="500" required value={form.rent} onChange={set('rent')} /></Field>
             <Field label="Meter reading (kWh)"><input className="input" type="number" min="0" step="0.1" required value={form.meter} onChange={set('meter')} /></Field>
