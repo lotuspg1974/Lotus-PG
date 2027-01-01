@@ -1,5 +1,5 @@
 // Resident app accounts: verification by the admin, and a private statement for each verified resident.
-import { deleteDoc, doc, runTransaction, setDoc } from 'firebase/firestore'
+import { deleteDoc, doc, runTransaction, setDoc, collection, getDocs, query, where } from 'firebase/firestore'
 import { db } from '../firebase'
 import { today, thisMonth } from '../utils/storage'
 import { cleanPhone, phoneError } from '../utils/validate'
@@ -114,4 +114,15 @@ export async function syncStatements(state, profiles, statements) {
     const { id, updatedAt, ...current } = old ?? {}
     if (!old || stable(current) !== stable(next)) await setDoc(ref('statements', profile.id), { ...next, updatedAt: today() })
   }
+}
+
+// In-app notifications, stored per app account.
+const addNote = (uid, title, body) =>
+  setDoc(doc(db, 'notifications', uid, 'items', `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`), { title, body, createdAt: Date.now(), readAt: 0 })
+
+export const sendNotes = (uids, title, body) => Promise.all(uids.map((uid) => addNote(uid, title, body)))
+
+export async function notifyTenant(tenantId, title, body) {
+  const found = await getDocs(query(collection(db, 'tenantProfiles'), where('tenantId', '==', tenantId)))
+  await sendNotes(found.docs.map((d) => d.id), title, body)
 }

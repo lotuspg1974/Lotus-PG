@@ -15,6 +15,9 @@ Future<void> main() async {
   runApp(const LotusApp());
 }
 
+/// Follows the phone until the user picks light or dark. Kept while the app is open.
+final themeMode = ValueNotifier(ThemeMode.system);
+
 class LotusApp extends StatelessWidget {
   const LotusApp({super.key});
 
@@ -25,12 +28,16 @@ class LotusApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: brightness),
           inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
         );
-    return MaterialApp(
+    return ValueListenableBuilder(
+      valueListenable: themeMode,
+      builder: (context, mode, _) => MaterialApp(
+      themeMode: mode,
       title: 'Lotus PG',
       debugShowCheckedModeBanner: false,
       theme: theme(Brightness.light),
       darkTheme: theme(Brightness.dark),
       home: const UpdateCheck(child: Gate()),
+      ),
     );
   }
 }

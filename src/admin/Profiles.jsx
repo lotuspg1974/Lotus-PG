@@ -3,7 +3,7 @@ import { BadgeCheck, FileText, Trash2, UserRound } from 'lucide-react'
 import { cleanPhone } from '../utils/validate'
 import { activeIn } from '../utils/storage'
 import { downloadDataUrl } from '../utils/files'
-import { approveProfile, changedKeys, setProfileStatus, deleteProfile, getProfileFile } from '../data/portal'
+import { approveProfile, sendNotes, changedKeys, setProfileStatus, deleteProfile, getProfileFile } from '../data/portal'
 import { run } from '../data/db'
 import { Badge, Field } from '../components/ui'
 
@@ -31,7 +31,8 @@ function ProfileCard({ state, profile, profiles }) {
   const act = async (promise) => { setBusy(true); await run(promise); setBusy(false) }
   const approve = () => {
     const [roomId, bed] = slot.split('|')
-    act(approveProfile(profile.id, { tenantId: match?.id, roomId, bed: Number(bed) }))
+    act(approveProfile(profile.id, { tenantId: match?.id, roomId, bed: Number(bed) })
+      .then(() => sendNotes([profile.id], isUpdate ? 'Update accepted' : 'Profile approved', isUpdate ? 'The owner accepted your new details.' : 'Your profile is approved. You can now see your dues.')))
   }
 
   const openFile = async () => {

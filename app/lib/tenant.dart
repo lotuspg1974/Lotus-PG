@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'main.dart';
+import 'notifications.dart';
 import 'profile.dart';
 import 'receipt.dart';
 import 'web.dart';
@@ -42,6 +44,12 @@ class TenantHome extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Lotus PG'),
             actions: [
+              IconButton(
+                tooltip: 'Light or dark',
+                icon: const Icon(Icons.brightness_6),
+                onPressed: () => themeMode.value = Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark,
+              ),
+              NotificationBell(uid: user.uid),
               IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: () => _refresh(context)),
               IconButton(
                 tooltip: 'View website',

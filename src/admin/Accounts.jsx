@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Mail, Printer } from 'lucide-react'
 import { rupees, downloadFile } from '../utils/storage'
 import { reminderMail, receiptMail, sendMail } from '../utils/mail'
+import { notifyTenant } from '../data/portal'
 import { Badge } from '../components/ui'
 import { accounts } from '../utils/accounts'
 import { markMailed } from '../data/db'
@@ -30,6 +31,8 @@ export default function Accounts({ state, month, kind, mailUrl }) {
       for (let i = 0; i < list.length; i += 50) {
         const group = list.slice(i, i + 50)
         const result = await sendMail(mailUrl, group.map(build))
+        // Copy into the resident's app; a failure here must not undo a sent email.
+        await Promise.allSettled(group.map((a) => notifyTenant(a.tenant.id, build(a).subject, build === reminderMail ? 'Payment reminder. Check your dues below.' : 'Your receipt is ready in the app.')))
         const rejected = new Set(result.failed.map((f) => f.split(': ')[0]))
         for (const a of group.filter((x) => !rejected.has(x.tenant.email))) {
           await markMailed(a.tenant.id, key, { at: new Date().toISOString(), to: a.tenant.email, amount: isDue ? a.due : a.paid })

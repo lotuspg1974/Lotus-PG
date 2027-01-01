@@ -9,11 +9,12 @@ import Tenants from './Tenants'
 import Billing from './Billing'
 import SettingsPanel from './Settings'
 import Profiles, { needsReview } from './Profiles'
+import Notify from './Notify'
 import { syncStatements } from '../data/portal'
 
 const tabs = [
   ['Overview', LayoutDashboard, Overview], ['Rooms', BedDouble, Rooms], ['Tenants', Users, Tenants],
-  ['Billing', ReceiptIndianRupee, Billing], ['Verify', BadgeCheck, Profiles], ['Settings', Settings, SettingsPanel],
+  ['Billing', ReceiptIndianRupee, Billing], ['Verify', BadgeCheck, Profiles], ['Notify', BadgeCheck, Notify], ['Settings', Settings, SettingsPanel],
 ]
 
 export default function AdminDashboard({ state, ready, error, mailUrl, ownerPhoto, cleanupDays, profiles, statements, theme, onView, onLogout }) {
