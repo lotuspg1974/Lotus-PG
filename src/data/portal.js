@@ -9,7 +9,7 @@ import { bedFields } from './db'
 const ref = (name, id) => doc(db, name, id)
 
 // What the admin has already seen. Anything different later counts as an update.
-const KEYS = ['name', 'mobile', 'emergency', 'org', 'email', 'idType', 'idNumber', 'photo', 'aadhaarAt', 'aadhaarName']
+const KEYS = ['name', 'fatherName', 'address', 'policeStation', 'mobile', 'emergency', 'org', 'email', 'idType', 'idNumber', 'photo', 'aadhaarAt', 'aadhaarName']
 const snapshot = (p) => Object.fromEntries(KEYS.map((k) => [k, p[k] ?? '']))
 const same = (k, a, b) => (['mobile', 'emergency'].includes(k) ? cleanPhone(a) === cleanPhone(b) : String(a).toLowerCase() === String(b).toLowerCase())
 
@@ -36,7 +36,7 @@ export function approveProfile(uid, { tenantId, roomId, bed }) {
         roomId, bed, rent: room.rent, deposit: 0, checkIn: today(), status: 'Active', checkOut: '', notes: '', hasAadhaar: false,
       }
     }
-    for (const key of ['name', 'org', 'email', 'photo']) if (profile[key]) next[key] = profile[key]
+    for (const key of ['name', 'fatherName', 'address', 'policeStation', 'org', 'email', 'photo']) if (profile[key]) next[key] = profile[key]
     for (const key of ['mobile', 'emergency']) if (profile[key] && !phoneError(profile[key])) next[key] = cleanPhone(profile[key])
     if (profile.idNumber) Object.assign(next, { idType: profile.idType, idNumber: profile.idNumber })
     if (file?.data) {

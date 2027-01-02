@@ -14,7 +14,7 @@ const bedOptions = (state, tenant) => state.rooms.flatMap((room) => {
     .map((bed) => ({ value: `${room.id}|${bed}`, label: `Room ${room.number} · Bed ${bed} (${typeName(room.type)})`, rent: room.rent }))
 })
 
-const empty = { name: '', mobile: '', emergency: '', email: '', idType: 'Aadhaar', idNumber: '', org: '', deposit: '', photo: '' }
+const empty = { name: '', mobile: '', emergency: '', email: '', idType: 'Aadhaar', idNumber: '', org: '', deposit: '', photo: '', fatherName: '', address: '', policeStation: '', meterReading: '' }
 
 function TenantForm({ state, tenant, onDone, onClose }) {
   const [beds] = useState(() => bedOptions(state, tenant))
@@ -49,9 +49,11 @@ function TenantForm({ state, tenant, onDone, onClose }) {
     }
     const problem = tenantError(record, state.tenants.filter((t) => t.id !== tenant?.id))
     if (problem) return setError(problem)
+    if (!String(record.fatherName).trim() || !String(record.address).trim() || !String(record.policeStation).trim()) return setError("Enter the father's full name, permanent address and police station (thana).")
+    if (String(record.meterReading).trim() === '' || !(Number(record.meterReading) >= 0)) return setError('Enter the current electricity meter reading of the room.')
     const sameName = state.tenants.some((t) => t.id !== tenant?.id && t.status === 'Active' && t.name.toLowerCase() === record.name.toLowerCase())
     if (sameName && !window.confirm(`Another resident is already named ${record.name}. Billing will tell them apart by room, bed and mobile. Save anyway?`)) return
-    Object.assign(record, { mobile: cleanPhone(record.mobile), emergency: cleanPhone(record.emergency), rent: Number(record.rent), deposit: Number(record.deposit) })
+    Object.assign(record, { mobile: cleanPhone(record.mobile), emergency: cleanPhone(record.emergency), meterReading: Number(record.meterReading), rent: Number(record.rent), deposit: Number(record.deposit) })
     if (!tenant) Object.assign(record, { status: 'Active', checkOut: '', notes: '' })
     setBusy(true)
     if (await run(saveTenant(record, pdf))) onDone()
@@ -70,6 +72,10 @@ function TenantForm({ state, tenant, onDone, onClose }) {
           </Field>
         </div>
         {input('Full name *', 'name', { maxLength: 60 })}
+        {input("Father's full name *", 'fatherName', { maxLength: 60 })}
+        <div className="sm:col-span-2"><Field label="Permanent address (with post office, district, state, PIN) *"><textarea className="input" rows="3" value={form.address} onChange={set('address')} /></Field></div>
+        {input('Police station (thana) *', 'policeStation', { maxLength: 80 })}
+        {input('Room meter reading at check-in (units) *', 'meterReading', { type: 'number', min: 0, step: 'any' })}
         {input('Mobile number *', 'mobile', { type: 'tel', inputMode: 'numeric', maxLength: 16 })}
         {input('Alternate / emergency number', 'emergency', { type: 'tel', inputMode: 'numeric', maxLength: 16 })}
         {input('Email', 'email', { type: 'email' })}
@@ -149,7 +155,10 @@ export default function Tenants({ state, cleanupDays }) {
     const ok = all ? window.prompt(`${warning}\n\nType DELETE to confirm.`) === 'DELETE' : window.confirm(warning)
     if (!ok) return
     setDeleting(true)
-    await run(deleteTenants(people.map((t) => t.id), state))
+    if (await run(deleteTenants(people.map((t) => t.id), state))) {
+      const emails = people.map((t) => t.email).filter(Boolean)
+      if (emails.length) window.alert(`Data deleted. To remove the app login too, open Firebase → Authentication → Users and delete: ${emails.join(', ')}`)
+    }
     setDeleting(false)
   }
 
@@ -218,6 +227,7 @@ export default function Tenants({ state, cleanupDays }) {
                 <p className="mt-2 flex gap-2 rounded-lg bg-amber-100 p-2 font-medium text-amber-900"><TriangleAlert size={16} className="shrink-0" />Missing: {missing.join(', ')}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
+                <button className="btn-outline" onClick={() => setModal({ kind: 'view', tenant: t })}><UserRound size={14} />All details</button>
                 <button className="btn-outline" onClick={() => setModal({ kind: 'form', tenant: t })}><Pencil size={14} />{t.status === 'Active' ? 'Edit' : 'Edit details'}</button>
                 {t.hasAadhaar && <button className="btn-outline" onClick={() => openAadhaar(t)}><FileText size={14} />Aadhaar PDF</button>}
                 {t.hasAadhaar && <button className="btn-danger" aria-label={`Delete Aadhaar PDF of ${t.name}`} onClick={() => window.confirm('Delete the saved Aadhaar PDF?') && run(removeAadhaar(t.id))}><Trash2 size={14} />PDF</button>}
@@ -228,6 +238,18 @@ export default function Tenants({ state, cleanupDays }) {
           )
         })}
       </div>
+      {modal?.kind === 'view' && (
+        <Modal title={modal.tenant.name} onClose={close}>
+          {modal.tenant.photo && <img src={modal.tenant.photo} alt="" className="mb-3 h-40 rounded-lg" />}
+          <dl className="space-y-1 text-sm break-words">
+            {[["Father's name", 'fatherName'], ['Mobile', 'mobile'], ['Alternate', 'emergency'], ['Email', 'email'], ['Permanent address', 'address'], ['Police station', 'policeStation'], ['Company / College', 'org'], ['ID type', 'idType'], ['ID number', 'idNumber'], ['Bed', 'bed'], ['Check-in', 'checkIn'], ['Check-out', 'checkOut'], ['Meter reading at check-in', 'meterReading'], ['Rent', 'rent'], ['Deposit', 'deposit'], ['Notes', 'notes']].map(([label, key]) => (
+              <div key={key}><dt className="inline font-bold">{label}: </dt><dd className="inline">{modal.tenant[key] === 0 ? 0 : modal.tenant[key] || '—'}</dd></div>
+            ))}
+            <div><dt className="inline font-bold">Room: </dt><dd className="inline">{roomNo(modal.tenant.roomId)}</dd></div>
+          </dl>
+          {modal.tenant.hasAadhaar && <button className="btn-outline mt-3" onClick={() => openAadhaar(modal.tenant)}><FileText size={14} />Aadhaar PDF</button>}
+        </Modal>
+      )}
       {modal?.kind === 'form' && <TenantForm state={state} tenant={modal.tenant} onDone={close} onClose={close} />}
       {modal?.kind === 'out' && <CheckOutForm state={state} tenant={modal.tenant} onDone={close} onClose={close} />}
       {modal?.kind === 'photo' && <Modal title={modal.tenant.name} onClose={close}><img src={modal.tenant.photo} alt="" className="mx-auto max-h-96 rounded-lg" /></Modal>}

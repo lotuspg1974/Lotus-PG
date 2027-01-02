@@ -1,6 +1,6 @@
 // All Firestore reads and writes live here.
 import { useEffect, useState } from 'react'
-import { collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc, writeBatch, getDocs } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc, writeBatch, getDocs, query, where } from 'firebase/firestore'
 import { db } from '../firebase'
 import { uid } from '../utils/storage'
 import { defaultDetails } from './seed'
@@ -233,6 +233,14 @@ export async function deleteTenants(ids, { rent, bills }) {
       if (shares.length) tx.set(ref('electricityBills', bill.id), { ...current, shares })
       else tx.delete(ref('electricityBills', bill.id))
     })
+  }
+  // App account data. The login itself can only be deleted in the Firebase console.
+  for (const id of ids) {
+    const accounts = await getDocs(query(collection(db, 'tenantProfiles'), where('tenantId', '==', id)))
+    for (const account of accounts.docs) {
+      const notes = await getDocs(collection(db, 'notifications', account.id, 'items'))
+      await commit([...notes.docs.map((n) => n.ref), ref('profileFiles', account.id), ref('statements', account.id), account.ref].map((r) => (b) => b.delete(r)))
+    }
   }
   for (const id of ids) {
     await runTransaction(db, async (tx) => {

@@ -7,7 +7,7 @@ import { approveProfile, sendNotes, changedKeys, setProfileStatus, deleteProfile
 import { run } from '../data/db'
 import { Badge, Field } from '../components/ui'
 
-const LABELS = { name: 'Name', mobile: 'Mobile', emergency: 'Alternate number', org: 'Company / College', email: 'Email', idType: 'ID type', idNumber: 'ID number', photo: 'Photo', aadhaarAt: 'Aadhaar PDF', aadhaarName: 'Aadhaar PDF' }
+const LABELS = { name: 'Name', fatherName: 'Father', address: 'Address', policeStation: 'Police station', mobile: 'Mobile', emergency: 'Alternate number', org: 'Company / College', email: 'Email', idType: 'ID type', idNumber: 'ID number', photo: 'Photo', aadhaarAt: 'Aadhaar PDF', aadhaarName: 'Aadhaar PDF' }
 
 const changesFor = (state, p) => {
   const tenant = state.tenants.find((t) => t.id === p.tenantId)

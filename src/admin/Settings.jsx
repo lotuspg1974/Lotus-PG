@@ -146,6 +146,11 @@ export default function Settings({ state, mailUrl, ownerPhoto, cleanupDays }) {
               <input className="input" type={type} required={key !== 'notice' && !key.startsWith('rent')} min={type === 'number' ? 0 : undefined} value={details[key]} onChange={(e) => { setDetails({ ...details, [key]: e.target.value }); setSaved('') }} />
             </Field>
           ))}
+          <div className="col-span-full">
+            <Field label="Rules and guidelines shown on the website (one per line)">
+              <textarea className="input" rows="8" value={details.guidelines ?? ''} placeholder={'Gate opens: \nGate closes: \nOne month notice is required before vacating the room.\nAllowed: \nNot allowed: '} onChange={(e) => setDetails({ ...details, guidelines: e.target.value })} />
+            </Field>
+          </div>
           <button className="btn-primary">Save details</button>
           <p role="status" className="self-center text-sm">{saved}</p>
         </form>

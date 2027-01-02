@@ -20,7 +20,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _form = GlobalKey<FormState>();
   late final Map<String, TextEditingController> _text = {
-    for (final key in ['name', 'mobile', 'emergency', 'org', 'idNumber'])
+    for (final key in ['name', 'fatherName', 'address', 'policeStation', 'mobile', 'emergency', 'org', 'idNumber'])
       key: TextEditingController(text: (widget.profile?[key] ?? '') as String),
   };
   late String _idType = (widget.profile?['idType'] ?? _idTypes.first) as String;
@@ -107,6 +107,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _field('mobile', 'Mobile number * (10 digits)', type: TextInputType.phone, check: (v) => mobile.hasMatch(v) ? null : 'Enter a 10-digit mobile number'),
             _field('emergency', 'Alternate number', type: TextInputType.phone, check: (v) => v.isEmpty || (mobile.hasMatch(v) && v != _text['mobile']!.text.trim()) ? null : 'Enter a different 10-digit number'),
             _field('org', 'Company / College'),
+            _field('fatherName', "Father's full name", check: (v) => v.isEmpty ? 'Required' : null),
+            _field('address', 'Permanent address with post office and PIN', check: (v) => v.isEmpty ? 'Required' : null),
+            _field('policeStation', 'Police station (thana)', check: (v) => v.isEmpty ? 'Required' : null),
             DropdownButtonFormField<String>(
               initialValue: _idType,
               decoration: const InputDecoration(labelText: 'ID proof type'),

@@ -192,6 +192,15 @@ export default function LandingPage({ state, ownerPhoto, ready, theme, onAdmin }
           </div>
         </section>
 
+        {details.guidelines?.trim() && (
+          <section id="rules" className="mx-auto max-w-3xl px-4 py-16">
+            <Heading title="Rules & Guidelines" sub="Please read before booking." />
+            <ul className="card list-disc space-y-2 !pl-9">
+              {details.guidelines.split('\n').filter((line) => line.trim()).map((line, i) => <li key={i}>{line}</li>)}
+            </ul>
+          </section>
+        )}
+
         <section id="gallery" className="mx-auto max-w-6xl px-4 py-16">
           <Heading title="Photo Gallery" />
           <div className="mb-6 flex flex-wrap justify-center gap-2">
