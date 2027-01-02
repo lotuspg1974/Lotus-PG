@@ -113,16 +113,36 @@ function ElectricityTracker({ state, month }) {
   )
 }
 
+// Days a resident stayed in the bill month (up to today for the running month).
+function daysStayed(tenant, month) {
+  if (!tenant) return 0
+  const [y, m] = month.split('-').map(Number)
+  const end = month === thisMonth() ? today() : `${month}-${new Date(y, m, 0).getDate()}`
+  const from = tenant.checkIn > `${month}-01` ? tenant.checkIn : `${month}-01`
+  const to = tenant.checkOut && tenant.checkOut < end ? tenant.checkOut : end
+  return from > to ? 0 : Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1
+}
+
+// Whole-rupee shares in proportion to days; leftover rupees go one each.
+function splitByDays(total, days) {
+  const sum = days.reduce((s, d) => s + d, 0)
+  if (!sum) return splitAmount(total, days.length)
+  const shares = days.map((d) => Math.floor((total * d) / sum))
+  let left = total - shares.reduce((s, a) => s + a, 0)
+  return shares.map((a, i) => (days[i] && left-- > 0 ? a + 1 : a))
+}
+
 function BillForm({ state, room, month, existing }) {
   const [prev, setPrev] = useState(existing?.prev ?? room.meter)
   const [curr, setCurr] = useState(existing?.curr ?? '')
   const [rate, setRate] = useState(existing?.rate ?? 9)
   const [manual, setManual] = useState(null) // { tenantId: amount }
   const [message, setMessage] = useState('')
-  const people = existing ? existing.shares.map((x) => x.tenantId) : activeIn(state, room.id).map((t) => t.id)
+  const people = existing ? existing.shares.map((x) => x.tenantId) : state.tenants.filter((t) => t.roomId === room.id && daysStayed(t, month) > 0).map((t) => t.id)
+  const days = people.map((id) => daysStayed(state.tenants.find((t) => t.id === id), month))
   const units = curr === '' ? 0 : +(Number(curr) - Number(prev)).toFixed(2)
   const total = Math.max(0, Math.round(units * Number(rate)))
-  const equal = splitAmount(total, people.length)
+  const equal = splitByDays(total, days)
   const amounts = people.map((id, i) => (manual ? Number(manual[id]) || 0 : equal[i]))
   const assigned = amounts.reduce((s, a) => s + a, 0)
 
@@ -136,7 +156,7 @@ function BillForm({ state, room, month, existing }) {
     const overpaid = existing?.shares.find((x) => paidOf(x) > amounts[people.indexOf(x.tenantId)])
     if (overpaid) return setMessage('A new share is less than what that resident already paid.')
     if (units < 0) return setMessage('Current reading cannot be lower than the previous reading.')
-    if (!people.length) return setMessage('This room has no active residents to bill.')
+    if (!people.length) return setMessage('No one stayed in this room in this month.')
     if (assigned !== total) return setMessage(`Shares add up to ${rupees(assigned)} but the bill is ${rupees(total)}.`)
     if (existing && !window.confirm('Replace the saved bill for this room and month?')) return
     const shares = people.map((tenantId, i) => ({ tenantId, amount: amounts[i] }))
@@ -158,16 +178,16 @@ function BillForm({ state, room, month, existing }) {
       <p className="font-semibold">Units consumed: {units} · Total room bill: {rupees(total)}</p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={manual !== null} onChange={(e) => setManual(e.target.checked ? Object.fromEntries(people.map((id, i) => [id, equal[i]])) : null)} />
-        Override the equal split
+        Override the day-wise split
       </label>
       <div className="grid gap-2 sm:grid-cols-3">
         {people.map((id, i) => (
-          <Field key={id} label={residentLabel(state, id)}>
+          <Field key={id} label={`${residentLabel(state, id)} · ${days[people.indexOf(id)]} days`}>
             <input className="input" type="number" min="0" step="1" disabled={!manual} value={manual ? manual[id] : equal[i]} onChange={(e) => setManual({ ...manual, [id]: e.target.value })} />
           </Field>
         ))}
       </div>
-      {!people.length && <p className="text-sm text-amber-600">No active residents in this room.</p>}
+      {!people.length && <p className="text-sm text-amber-600">No one stayed in this room in this month.</p>}
       {message && <p role="status" className="text-sm font-medium">{message}</p>}
       <button className="btn-primary">{existing ? 'Update bill' : 'Save bill'}</button>
     </form>

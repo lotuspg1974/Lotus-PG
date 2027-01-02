@@ -4,7 +4,7 @@ import { activeIn, balanceOf, typeName, today, rupees, recordedDue, deletionDate
 import { tenantError, missingDetails, cleanPhone } from '../utils/validate'
 import { compressImage, readPdf, downloadDataUrl, MAX_PDF_KB } from '../utils/files'
 import { Modal, Field, Badge } from '../components/ui'
-import { run, saveTenant, getAadhaar, removeAadhaar, deleteTenants } from '../data/db'
+import { run, saveTenant, getAadhaar, deleteTenants } from '../data/db'
 
 // Every free bed, plus the bed currently held by the resident being edited.
 const bedOptions = (state, tenant) => state.rooms.flatMap((room) => {
@@ -155,10 +155,7 @@ export default function Tenants({ state, cleanupDays }) {
     const ok = all ? window.prompt(`${warning}\n\nType DELETE to confirm.`) === 'DELETE' : window.confirm(warning)
     if (!ok) return
     setDeleting(true)
-    if (await run(deleteTenants(people.map((t) => t.id), state))) {
-      const emails = people.map((t) => t.email).filter(Boolean)
-      if (emails.length) window.alert(`Data deleted. To remove the app login too, open Firebase → Authentication → Users and delete: ${emails.join(', ')}`)
-    }
+    await run(deleteTenants(people.map((t) => t.id), state))
     setDeleting(false)
   }
 
@@ -230,7 +227,6 @@ export default function Tenants({ state, cleanupDays }) {
                 <button className="btn-outline" onClick={() => setModal({ kind: 'view', tenant: t })}><UserRound size={14} />All details</button>
                 <button className="btn-outline" onClick={() => setModal({ kind: 'form', tenant: t })}><Pencil size={14} />{t.status === 'Active' ? 'Edit' : 'Edit details'}</button>
                 {t.hasAadhaar && <button className="btn-outline" onClick={() => openAadhaar(t)}><FileText size={14} />Aadhaar PDF</button>}
-                {t.hasAadhaar && <button className="btn-danger" aria-label={`Delete Aadhaar PDF of ${t.name}`} onClick={() => window.confirm('Delete the saved Aadhaar PDF?') && run(removeAadhaar(t.id))}><Trash2 size={14} />PDF</button>}
                 {t.status === 'Active' && <button className="btn-danger" onClick={() => setModal({ kind: 'out', tenant: t })}><LogOut size={14} />Check out</button>}
                 <button className="btn-danger" disabled={deleting} aria-label={`Delete ${t.name}`} onClick={() => remove([t])}><Trash2 size={14} />Delete</button>
               </div>
